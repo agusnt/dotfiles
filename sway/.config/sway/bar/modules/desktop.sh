@@ -53,15 +53,15 @@ mod_cam() {
 
 # Layout of the focused container's parent, plus the nearest enclosing split
 # (where the next window goes once you leave a tabbed/stacked container):
-# "parent|split". layout_loop runs in the background and prints it on every
+# "parent|split|fullscreen" (fullscreen: 0 no, 1 window, 2 global). layout_loop runs in the background and prints it on every
 # window/binding event.
 layout_probe() {
   swaymsg -t get_tree 2>/dev/null |
     jq -r 'def f(anc): (anc + [.layout]) as $a
-        | if .focused then anc else (.nodes[]?, .floating_nodes[]?) | f($a) end;
+        | if .focused then {a: anc, fs: (.fullscreen_mode // 0)} else (.nodes[]?, .floating_nodes[]?) | f($a) end;
       first(f([])) // empty
-      | .[2:] as $a   # drop root and output
-      | "\($a[-1] // "none")|\($a | reverse | map(select(. == "splith" or . == "splitv")) | first // "")"' 2>/dev/null
+      | .fs as $fs | .a[2:] as $a   # drop root and output
+      | "\($a[-1] // "none")|\($a | reverse | map(select(. == "splith" or . == "splitv")) | first // "")|\($fs)"' 2>/dev/null
 }
 
 layout_loop() {
@@ -78,17 +78,17 @@ layout_loop() {
 }
 
 # Icons: the parent layout (tabs, stack or split) and, next to tabs/stack, the
-# enclosing split showing how the next window will be placed
+# enclosing split showing how the next window will be placed; a leading icon
+# marks a fullscreen window
 mod_layout() {
-  local parent split
-  IFS='|' read -r parent split <<<"$layout_raw"
+  local parent split fs
+  IFS='|' read -r parent split fs <<<"$layout_raw"
   layout=""
   case $parent in
   tabbed) layout=$ICON_LAYOUT_TABS ;;
   stacked) layout=$ICON_LAYOUT_STACK ;;
   splith) layout=$ICON_LAYOUT_SPLITH ;;
   splitv) layout=$ICON_LAYOUT_SPLITV ;;
-  *) return ;;
   esac
   if [[ $parent == tabbed || $parent == stacked ]]; then
     case $split in
@@ -96,6 +96,7 @@ mod_layout() {
     splitv) layout+=" $ICON_LAYOUT_SPLITV" ;;
     esac
   fi
+  ((fs > 0)) && layout="$ICON_FULLSCREEN${layout:+ $layout}"
 }
 
 # Errors written to $log since the last click on the indicator

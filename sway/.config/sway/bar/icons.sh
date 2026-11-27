@@ -37,6 +37,7 @@ ICON_BRIGHT=(󰃞 󰃟 󰃠)
 ICON_DND="󰂛" # notifications silenced
 ICON_CAM="󰄀" # camera in use
 
+ICON_FULLSCREEN="󰊓" # focused window is fullscreen
 ICON_LAYOUT_TABS="󰓩"
 ICON_LAYOUT_STACK=""
 ICON_LAYOUT_SPLITH="" # next window goes to the right
