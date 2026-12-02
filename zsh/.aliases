@@ -44,6 +44,7 @@ alias cb='wl-copy'  # Wayland clipboard, usage: cmd | cb
 alias path='echo $PATH | tr ":" "\n"'
 alias reload='exec zsh'
 alias h='atuin search -i'
+alias condor_q='ssh hermes condor_q'
 
 # Editor
 alias vim='nvim'
@@ -70,5 +71,6 @@ alias devup='devcontainer up --workspace-folder .'
 alias devcon='devcontainer exec --workspace-folder . bash'
 alias devdown='docker stop $(docker ps -q --filter "label=devcontainer.local_folder=$PWD")'
 alias devrebuild='devcontainer up --workspace-folder . --remove-existing-container'
-alias claude='devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . claude'
+alias claude='devup && devcontainer exec --workspace-folder . claude --resume'
+alias claudeNew='devup && devcontainer exec --workspace-folder . claude'
 alias dps='docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
