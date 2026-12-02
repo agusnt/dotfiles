@@ -92,3 +92,7 @@ uda.taskwarrior-tui.keyconfig.shell=!
 uda.taskwarrior-tui.keyconfig.select=v
 uda.taskwarrior-tui.keyconfig.select-all=V
 uda.taskwarrior-tui.keyconfig.annotate=A
+
+# Sync (TaskChampion server). URL, client_id and secret live in a file that is
+# not committed (see .gitignore). Without that file, sync is simply not configured.
+include ~/.config/task/sync.local
