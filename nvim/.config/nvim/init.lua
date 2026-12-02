@@ -34,7 +34,20 @@ local function load_neorg()
   neorg_loaded = true
   require('plugins/neorg')
 end
-vim.api.nvim_create_autocmd('FileType', { pattern = 'norg', once = true, callback = load_neorg })
+-- The FileType event that triggers the load has already run for this buffer, so the
+-- FileType autocmds neorg registers (keybinds, spell) would miss it: fire it once more
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'norg',
+  once = true,
+  callback = function(ev)
+    load_neorg()
+    vim.schedule(function()
+      if vim.api.nvim_buf_is_valid(ev.buf) then
+        vim.api.nvim_exec_autocmds('FileType', { buffer = ev.buf, modeline = false })
+      end
+    end)
+  end,
+})
 lazy.command('Neorg', load_neorg)
 
 require('plugins/tex')
