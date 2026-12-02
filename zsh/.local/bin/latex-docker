@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run LaTeX tools inside a TeX Live container instead of on the host.
+# Run LaTeX tools inside a persistent TeX Live container instead of on the host.
 # Every TeX Live command (latexmk, pdflatex, xelatex, biber, kpsewhich, tlmgr...) has a
 # symlink to this script in this directory. ~/.local/bin comes first in PATH, so the
 # shell, VimTeX, make and scripts all end up here. The tool to run is the name the
@@ -8,16 +8,21 @@
 # Usage: latex-docker COMMAND [ARGS...]   run COMMAND in the container
 #        latex-docker --shell             bash in the container (same mounts)
 #        latex-docker --pull              pull the latest image
+#        latex-docker --ps | --stop | --prune   list / stop / remove the containers
 # Environment:
 #   LATEX_DOCKER=0            run the tool installed on the host (skips this script)
 #   LATEX_DOCKER_IMAGE        image (default texlive/texlive:latest)
 #   LATEX_DOCKER_MOUNTS       extra directories to mount, separated by ":"
 #   LATEX_DOCKER_ARGS         extra arguments for `docker run`
 #
-# The project root (nearest parent with .git, latexmkrc or .latexmkrc, else the
-# current directory) is mounted at the same absolute path as on the host, so paths
-# in logs, SyncTeX and the quickfix list stay valid. The directories in $TEXINPUTS
-# are mounted read-only at their own paths. Files are written with your uid/gid.
+# There is one container per project: the project root (nearest parent with .git,
+# latexmkrc or .latexmkrc, else the current directory) is mounted at the same
+# absolute path as on the host, so paths in logs, SyncTeX and the quickfix list stay
+# valid. The directories in $TEXINPUTS are mounted read-only at their own paths.
+# Files are written with your uid/gid. The container is created on first use, kept
+# running (`sleep infinity`) so later calls are a plain `docker exec`, and recreated
+# when the image or the mounts change. Font and format caches live in it until it is
+# removed. Stopping a call (Ctrl-C, SIGTERM) also stops the tool inside.
 set -euo pipefail
 
 image=${LATEX_DOCKER_IMAGE:-texlive/texlive:latest}
@@ -38,8 +43,11 @@ host_tool() {
 
 if [[ $name == latex-docker ]]; then
   case ${1:-} in
-  '' | -h | --help) sed -n '2,20p' "$self" | sed 's/^# \?//'; exit 0 ;;
+  '' | -h | --help) sed -n '2,25p' "$self" | sed 's/^# \?//'; exit 0 ;;
   --pull) exec docker pull "$image" ;;
+  --ps) exec docker ps -a --filter label=latex-docker ;;
+  --stop) docker ps -q --filter label=latex-docker | xargs -r docker stop >/dev/null; exit 0 ;;
+  --prune) docker ps -aq --filter label=latex-docker | xargs -r docker rm -f >/dev/null; exit 0 ;;
   --shell) shift; set -- bash "$@"; name=bash ;;
   *) name=$1; shift ;;
   esac
@@ -77,15 +85,58 @@ done
 IFS=: read -ra extra <<<"${LATEX_DOCKER_MOUNTS:-}"
 for d in "${extra[@]}"; do [[ -d $d ]] && mounts+=("$(readlink -f "$d")"); done
 
-args=(run --rm --init --user "$(id -u):$(id -g)"
-  -e HOME=/tmp -e TEXMFVAR=/tmp/texmf-var -e TEXMFCONFIG=/tmp/texmf-config
-  -e TEXINPUTS -e BIBINPUTS -e BSTINPUTS -e SOURCE_DATE_EPOCH
-  -w "$cwd")
-for d in "${mounts[@]}"; do args+=(-v "$d:$d"); done
-for d in "${ro[@]}"; do args+=(-v "$d:$d:ro"); done
-[[ -t 0 ]] && args+=(-i)
-[[ -t 1 ]] && args+=(-t)
-# shellcheck disable=SC2206
-[[ -n ${LATEX_DOCKER_ARGS:-} ]] && args+=(${LATEX_DOCKER_ARGS})
+uid=$(id -u):$(id -g)
+key=$(printf '%s' "$root" | sha1sum)
+cname=latex-docker-${key:0:10}
+sig=$(printf '%s\n' "$image" "$uid" "${LATEX_DOCKER_ARGS:-}" "${mounts[@]}" "${ro[@]}" | sha1sum)
+sig=${sig:0:16}
 
-exec docker "${args[@]}" "$image" "$name" "$@"
+state() { docker inspect -f '{{.State.Running}} {{index .Config.Labels "latex-docker.sig"}}' "$cname" 2>/dev/null || true; }
+
+create() {
+  local -a a=(run -d --init --name "$cname" --label latex-docker=1 --label "latex-docker.sig=$sig"
+    --user "$uid" -e HOME=/tmp -e TEXMFVAR=/tmp/texmf-var -e TEXMFCONFIG=/tmp/texmf-config)
+  for d in "${mounts[@]}"; do a+=(-v "$d:$d"); done
+  for d in "${ro[@]}"; do a+=(-v "$d:$d:ro"); done
+  # shellcheck disable=SC2206
+  [[ -n ${LATEX_DOCKER_ARGS:-} ]] && a+=(${LATEX_DOCKER_ARGS})
+  docker "${a[@]}" "$image" sleep infinity >/dev/null
+}
+
+# Make sure the container exists, runs and matches the current mounts/image. A lock
+# keeps parallel calls (VimTeX, make -j) from creating it twice.
+ensure() {
+  [[ $(state) == "true $sig" ]] && return
+  (
+    command -v flock >/dev/null && { exec 9>"${XDG_RUNTIME_DIR:-/tmp}/$cname.lock"; flock 9; }
+    case $(state) in
+    "true $sig") ;;
+    "false $sig") docker start "$cname" >/dev/null ;;
+    "") create ;;
+    *) docker rm -f "$cname" >/dev/null && create ;;
+    esac
+  )
+}
+ensure
+
+# The tool runs as `sh -c 'echo $$ > pidfile; exec TOOL'` so the pid inside the
+# container is known and can be killed when this call is interrupted (docker exec
+# does not forward signals)
+exec_args=(exec -i -u "$uid" -w "$cwd" -e TEXINPUTS -e BIBINPUTS -e BSTINPUTS -e SOURCE_DATE_EPOCH)
+inner=(sh -c 'echo $$ >/tmp/ld.$0; exec "$@"' "$$" "$name" "$@")
+
+if [[ -t 0 && -t 1 ]]; then
+  # Interactive: the terminal is handed over, Ctrl-C reaches the tool through the tty
+  exec docker "${exec_args[@]}" -t "$cname" "${inner[@]}"
+fi
+
+stop_inner() {
+  docker exec "$cname" sh -c "p=\$(cat /tmp/ld.$$ 2>/dev/null) && { pkill -TERM -P \$p; kill -TERM \$p; }" >/dev/null 2>&1 || true
+}
+trap 'stop_inner; kill "$pid" 2>/dev/null; exit 143' TERM INT HUP
+docker "${exec_args[@]}" "$cname" "${inner[@]}" 0<&0 &
+pid=$!
+rc=0
+wait "$pid" || rc=$?
+# `wait` returns early when a trapped signal arrives; the trap exits in that case
+exit "$rc"
