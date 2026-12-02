@@ -103,7 +103,7 @@ run() {
   [[ -v have[$1] ]] && setsid -f "$@" >/dev/null 2>&1
 }
 
-# Actions when a block is clicked (click_events); buttons: 1 left, 3 right, 4 wheel up, 5 wheel down
+# Dispatch a click on a block (click_events) to the module that owns it
 handle_click() {
   local name button=1
   [[ $click == '[' ]] && return # opening line of the event stream
@@ -114,50 +114,8 @@ handle_click() {
   }
   name=${BASH_REMATCH[1]}
   [[ $click =~ \"button\"[[:space:]]*:[[:space:]]*([0-9]+) ]] && button=${BASH_REMATCH[1]}
-  case $name in
-  vol)
-    case $button in
-    4) "$dir/../scripts/vol.sh" up ;;
-    5) "$dir/../scripts/vol.sh" down ;;
-    3) run pavucontrol ;;
-    *) "$dir/../scripts/vol.sh" mute ;; # left click: toggle mute
-    esac
-    ;;
-  mic)
-    case $button in
-    3) run pavucontrol ;;
-    4) wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 2%+ ;; # input gain
-    5) wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 2%- ;;
-    *) "$dir/../scripts/mic.sh" ;; # left click: toggle mute
-    esac
-    ;;
-  failed) notify "Failed units" "$failed_info" ;;
-  reboot) notify "Reboot" "$reboot_info" ;;
-  gov) notify "Power profile" "$gov_info" ;;
-  battery) notify "Battery" "$battery_info" ;;
-  wifi)
-    case $button in
-    3) run nm-connection-editor ;;
-    *) notify "WiFi" "$wifi_info" ;;
-    esac
-    ;;
-  eth | phone) run nm-connection-editor ;;
-  bright)
-    case $button in
-    4) "$dir/../scripts/bright.sh" up ;;
-    5) "$dir/../scripts/bright.sh" down ;;
-    esac
-    ;;
-  dnd)
-    makoctl mode -t do-not-disturb >/dev/null 2>&1
-    mod_dnd
-    ;;
-  log)
-    notify "Bar errors" "$(tail -n 5 "$log")"
-    log_seen=$log_size
-    ;;
-  kbd) swaymsg input type:keyboard xkb_switch_layout next >/dev/null 2>&1 ;;
-  esac
+  # Each module defines its own click_<block> (buttons: 1 left, 3 right, 4 wheel up, 5 wheel down)
+  declare -F "click_$name" >/dev/null && "click_$name"
 }
 
 # --- Main loop --------------------------------------------------------------
@@ -188,19 +146,10 @@ for ((t = 0; ; t++)); do
   # Handle every pending click, not just the last one (fast wheel scrolling)
   ((once)) || while read -t 0 -u "$click_fd" && read -r -u "$click_fd" click; do handle_click; done
 
-  # Own intervals
-  ((t % 60 == 0)) && mod_failed
-  ((t % 300 == 0)) && mod_backup
-  ((t % 60 == 0)) && mod_reboot
-  ((t % 30 == 0)) && mod_disk
-  ((t % 10 == 0)) && mod_log
-  ((t % 5 == 0)) && {
-    mod_dnd
-    mod_cam
-    declare -F mod_battery >/dev/null && mod_battery
-    mod_procs
-    mod_gov
-  }
+  # Own intervals (BAR_SCHEDULE in lib/settings.sh)
+  for _e in "${BAR_SCHEDULE[@]}"; do
+    ((t % ${_e%% *} == 0)) && declare -F "${_e#* }" >/dev/null && "${_e#* }"
+  done
   audio_dirty=0
   if [[ -n $aud_fd ]]; then
     while read -t 0 -u "$aud_fd"; do
@@ -228,9 +177,14 @@ for ((t = 0; ; t++)); do
   fi
 
   blocks=""
-  # Groups by function, separated by a bar
-  group # audio
-  add others "$others"
+  # Groups by function, separated by a bar. Alerts come first: they are empty while
+  # all is well and would otherwise shift the other blocks when they appear.
+  group # alerts
+  add log "$log_s" "$RED"
+  add failed "$failed" "$RED"
+  add reboot "$reboot" "$YEL"
+  add backup "$borg$backup" "$backup_c"
+  group # audio and brightness
   add vol "$vol" "$vol_c"
   add bt "$bt" "$BLU"
   add mic "$mic" "$mic_c"
@@ -245,17 +199,15 @@ for ((t = 0; ; t++)); do
   add wifi "$wifi_s" "$wifi_c" "$wifi_ic"
   add eth "$eth_s" "$eth_c" "$eth_ic"
   add phone "$phone_s" "$phone_c" "$phone_ic"
-  [[ -n $borg$wg ]] && add data "$borg$wg"
-  group # machine status
-  add backup "$backup" "$backup_c"
-  add failed "$failed" "$RED"
-  add reboot "$reboot" "$YEL"
+  [[ -n $wg ]] && add data "$wg"
+  group # power
   add gov "$gov"
   add battery "$battery" "" "$battery_ic"
+  group # session
+  add others "$others"
   add layout "$layout" "$WHT"
-  add dnd "$dnd"
-  add log "$log_s" "$RED"
   add kbd "$kbd"
+  add dnd "$dnd"
   group # clock
   add date "$date"
 

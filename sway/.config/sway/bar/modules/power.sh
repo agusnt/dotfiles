@@ -102,3 +102,6 @@ mod_gov() {
   gov=$icon
   gov_info=$REPLY
 }
+
+click_gov() { notify "Power profile" "$gov_info"; }
+click_battery() { notify "Battery" "$battery_info"; }

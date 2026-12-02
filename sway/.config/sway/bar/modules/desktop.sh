@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brightness, Do Not Disturb, camera, window layout and bar log modules
+# Brightness, Do Not Disturb, camera, window layout, keyboard and watched processes
 # (sourced by ../bar.sh)
 
 # Brightness: first backlight device, builtins only. Hidden without a backlight.
@@ -99,15 +99,25 @@ mod_layout() {
   ((fs > 0)) && layout="$ICON_FULLSCREEN${layout:+ $layout}"
 }
 
-# Errors written to $log since the last click on the indicator
-log_seen=0
-
-mod_log() {
-  local size
-  log_s=""
-  [[ -f $log ]] || return
-  size=$(stat -c %s "$log") || return
-  ((size < log_seen)) && log_seen=0 # rotated
-  ((size > log_seen)) && log_s=$ICON_LOG
-  log_size=$size
+# Background processes shown in the bar: a running backup and other watched jobs
+mod_procs() {
+  borg=""
+  others=""
+  pgrep borgmatic >/dev/null && borg="$ICON_BORG "
+  pgrep -f "cluster_hermes_notify.sh" >/dev/null && others=$ICON_OTHERS
 }
+
+# Clicks: wheel changes the brightness
+click_bright() {
+  case $button in
+  4) "$dir/../scripts/bright.sh" up ;;
+  5) "$dir/../scripts/bright.sh" down ;;
+  esac
+}
+
+click_dnd() {
+  makoctl mode -t do-not-disturb >/dev/null 2>&1
+  mod_dnd
+}
+
+click_kbd() { swaymsg input type:keyboard xkb_switch_layout next >/dev/null 2>&1; }

@@ -118,3 +118,13 @@ mod_net() {
   track phone "${phone_s:+up}"
   ((REPLY)) && { [[ -n $phone_s ]] && notify "Phone tethering" "Connected" || notify "Phone tethering" "Disconnected"; }
 }
+
+click_wifi() {
+  case $button in
+  3) run nm-connection-editor ;;
+  *) notify "WiFi" "$wifi_info" ;;
+  esac
+}
+
+click_eth() { run nm-connection-editor; }
+click_phone() { click_eth; }

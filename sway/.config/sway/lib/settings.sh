@@ -44,6 +44,21 @@ SIG_CRIT=10 # red icon at or below
 BACKUP_STAMP=${XDG_STATE_HOME:-$HOME/.local/state}/backup-last-success
 BACKUP_WARN_H=48
 
+# Bar modules that run on their own interval: "SECONDS FUNCTION". Everything else
+# (cpu, ram, temp, clock, events) is refreshed every second or on its event.
+BAR_SCHEDULE=(
+  "5 mod_dnd"
+  "5 mod_cam"
+  "5 mod_battery" # laptops only: skipped when the function does not exist
+  "5 mod_procs"
+  "5 mod_gov"
+  "10 mod_log"
+  "15 mod_failed"
+  "30 mod_backup"
+  "30 mod_disk"
+  "60 mod_reboot"
+)
+
 # Units listed in the dashboard "Services" section. System units by default;
 # prefix with "user:" for systemd --user units.
 DASH_SERVICES=(

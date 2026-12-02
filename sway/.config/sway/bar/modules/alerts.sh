@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-# Processes, failed units and backup modules (sourced by ../bar.sh)
-
-mod_procs() {
-  borg=""
-  others=""
-  pgrep borgmatic >/dev/null && borg="$ICON_BORG "
-  pgrep -f "cluster_hermes_notify.sh" >/dev/null && others=$ICON_OTHERS
-}
+# Alerts: failed units, backup age, pending reboot, bar errors (sourced by ../bar.sh).
+# Blocks that are empty while all is well. Each has a click_<name> handler.
 
 # Failed systemd units (system + user). One failed unit is named in the bar; with
 # several only the count is shown. Clicking the block lists them all.
@@ -47,12 +41,14 @@ mod_backup() {
   local m now h
   backup=""
   backup_c=""
+  backup_info="No backup recorded"
   [[ -e $BACKUP_STAMP ]] || return
   m=$(stat -c %Y "$BACKUP_STAMP") || return
   [[ -n $backup_mtime && $m != "$backup_mtime" ]] && notify "Backup" "Backup completed"
   backup_mtime=$m
   printf -v now '%(%s)T' -1
   h=$(((now - m) / 3600))
+  backup_info="Last backup: ${h}h ago"
   ((h >= BACKUP_WARN_H)) || return
   backup="$ICON_BACKUP $((h / 24))d"
   backup_c=$RED
@@ -80,4 +76,35 @@ mod_reboot() {
     reboot_info="Kernel $newest installed, running $running"
   fi
   reboot="$ICON_REBOOT"
+}
+
+# Errors written to $log since the last click on the indicator
+log_seen=0
+
+mod_log() {
+  local size
+  log_s=""
+  [[ -f $log ]] || return
+  size=$(stat -c %s "$log") || return
+  ((size < log_seen)) && log_seen=0 # rotated
+  ((size > log_seen)) && log_s=$ICON_LOG
+  log_size=$size
+}
+
+# Clicks: refresh first, so the notification is current
+click_failed() {
+  mod_failed
+  notify "Failed units" "$failed_info"
+}
+
+click_backup() {
+  mod_backup
+  notify "Backup" "$backup_info"
+}
+
+click_reboot() { notify "Reboot" "$reboot_info"; }
+
+click_log() {
+  notify "Bar errors" "$(tail -n 5 "$log")"
+  log_seen=$log_size
 }

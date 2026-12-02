@@ -69,3 +69,22 @@ mod_bt() {
     bt=$ICON_BT_CONN
   fi
 }
+
+# Clicks: left toggles mute, right opens pavucontrol, wheel changes the volume / input gain
+click_vol() {
+  case $button in
+  4) "$dir/../scripts/vol.sh" up ;;
+  5) "$dir/../scripts/vol.sh" down ;;
+  3) run pavucontrol ;;
+  *) "$dir/../scripts/vol.sh" mute ;;
+  esac
+}
+
+click_mic() {
+  case $button in
+  3) run pavucontrol ;;
+  4) wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 2%+ ;;
+  5) wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 2%- ;;
+  *) "$dir/../scripts/mic.sh" ;;
+  esac
+}
