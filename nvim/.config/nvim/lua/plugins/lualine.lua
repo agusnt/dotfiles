@@ -15,10 +15,20 @@ local function recording()
   return r ~= '' and ('recording @' .. r) or ''
 end
 
+-- Encoding/format only when they are not the usual utf-8 / unix
+local function encoding()
+  local e = vim.bo.fileencoding
+  return (e ~= '' and e ~= 'utf-8') and e or ''
+end
+local function fileformat()
+  local f = vim.bo.fileformat
+  return f ~= 'unix' and f or ''
+end
+
 -- Status line: gruvbox theme, no separators between components
 require('lualine').setup({
   options = {
-    theme = 'gruvbox-material',
+    theme = 'gruvbox', -- Same palette as the colorscheme
     component_separators = { left = '', right = '' },
     section_separators = { left = '', right = '' },
   },
@@ -26,7 +36,7 @@ require('lualine').setup({
     lualine_a = { 'mode' },
     lualine_b = { 'branch', 'diff', 'diagnostics' },
     lualine_c = { 'filename' },
-    lualine_x = { recording, lsp_clients, 'encoding', 'fileformat', 'filetype' },
+    lualine_x = { recording, lsp_clients, encoding, fileformat, 'filetype' },
     lualine_y = { 'progress' },
     lualine_z = { 'location' }
   },

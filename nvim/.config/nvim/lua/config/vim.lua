@@ -72,7 +72,8 @@ vim.g.loaded_python3_provider = 0
 vim.opt.list = true
 vim.opt.listchars = {
   tab = '→ ',
-  eol = '↵',
+  trail = '·', -- Trailing spaces
+  nbsp = '␣',  -- Non-breaking spaces
 }
 -- SpecialKey is set in config/colorschema.lua (a colorscheme would clear it here)
 
