@@ -45,7 +45,7 @@ git add .migration && git commit -m "Update system snapshot"
 | `sway`                                               | sway, bar, dashboard, cheatsheet, scripts                               |
 | `foot` `mako` `wofi` `wofi-pass` `swaylock` `kanshi` | terminal, notifications, launcher, lock screen, display profiles        |
 | `nvim`                                               | Neovim 0.12 (`vim.pack`), see `nvim/.config/nvim/NOTES.md`              |
-| `zsh`                                                | `.zshrc`, `.aliases` and `~/.local/bin/latex-docker` with its `latexmk`/`pdflatex`... shims (LaTeX runs in a persistent TeX Live container per project; needs docker; `LATEX_DOCKER=0` uses the host tool). Secrets go in `~/.zshrc.local`, not versioned |
+| `zsh`                                                | `.zshrc` and `.aliases`. Secrets go in `~/.zshrc.local`, not versioned |
 | `tmux`                                               | `.tmux.conf`                                                            |
 | `zathura` `timewarrior`                              | utilities                                                               |
 | `thunar`                                             | file manager                                                            |
