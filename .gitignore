@@ -24,3 +24,9 @@ nvim/.config/nvim/lua/git/
 sway/.config/sway/investments.conf
 tmux/.tmux/plugins/
 **/task/sync.local
+
+# zsh compiled files
+*.zwc
+
+# Rewritten by the application on every exit
+thunar/.config/Thunar/accels.scm

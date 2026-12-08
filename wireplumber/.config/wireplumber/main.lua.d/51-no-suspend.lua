@@ -1,3 +1,5 @@
+-- Never suspend Bluetooth outputs. WirePlumber 0.4 format: 0.5+ ignores this
+-- file and reads wireplumber.conf.d/51-no-suspend.conf instead.
 rule = {
   matches = {
     {

@@ -4,7 +4,8 @@
 #        ./migrate.sh import [-n]       restore it on this system (-n: dry run, change nothing)
 # Data lives in .migration/ (hidden, so install.sh does not treat it as a stow package).
 set -euo pipefail
-cd "$(dirname "$0")"
+self=$(readlink -f "$0")
+cd "$(dirname "$self")"
 
 dir=.migration
 dry=0
@@ -26,15 +27,17 @@ export_all() {
   for p in sources.list sources.list.d keyrings trusted.gpg.d preferences.d apt.conf.d; do
     [[ -e /etc/apt/$p ]] && cp -a "/etc/apt/$p" "$dir/apt/etc/"
   done
-  # apt.conf.d ships many distro files; keep only the ones not owned by a package
-  if [[ -d $dir/apt/etc/apt.conf.d ]]; then
-    for f in "$dir"/apt/etc/apt.conf.d/*; do
+  # These directories ship many distro files: keep only the ones not owned by a
+  # package. Keys and settings dropped by packages (debian-archive-keyring, a
+  # vendor-repo-keyring.deb) come back when the package is installed.
+  for p in apt.conf.d trusted.gpg.d keyrings; do
+    [[ -d $dir/apt/etc/$p ]] || continue
+    for f in "$dir/apt/etc/$p"/*; do
       [[ -e $f ]] || continue
-      dpkg -S "/etc/apt/apt.conf.d/$(basename "$f")" >/dev/null 2>&1 && rm -f "$f"
+      dpkg -S "/etc/apt/$p/$(basename "$f")" >/dev/null 2>&1 && rm -f "$f"
     done
-    rmdir --ignore-fail-on-non-empty "$dir/apt/etc/apt.conf.d"
-  fi
-  # Keys dropped by packages (e.g. vendor-repo-keyring.deb) come back when the package is installed
+    rmdir --ignore-fail-on-non-empty "$dir/apt/etc/$p"
+  done
   (. /etc/os-release && echo "${VERSION_CODENAME:-}") > "$dir/apt/codename.txt"
 
   if command -v flatpak >/dev/null; then
@@ -49,7 +52,7 @@ export_all() {
     log "flatpak not installed, skipping"
   fi
 
-  log "Done. Commit .migration/ and run './migrate.sh import' on the new system."
+  log "Done. Copy .migration/ to the new system (it is not in git) and run './migrate.sh import' there."
 }
 
 import_all() {
@@ -67,13 +70,22 @@ import_all() {
     echo "  sources are skipped and only third-party repos/keys are restored."
   fi
 
+  # Files under /etc/apt must belong to root: a copy that kept the owner of the
+  # repo would let that user add an apt hook or a trusted key
+  install_root() { run $sudo install -o root -g root -m 0644 "$1" "$2"; }
+
   log "APT repositories and keys"
-  local src=$dir/apt/etc
+  local src=$dir/apt/etc f t
   if [[ -d $src ]]; then
     for p in keyrings trusted.gpg.d preferences.d apt.conf.d; do
       [[ -d $src/$p ]] || continue
       run $sudo mkdir -p "/etc/apt/$p"
-      run $sudo cp -an "$src/$p/." "/etc/apt/$p/"
+      for f in "$src/$p"/*; do
+        [[ -f $f ]] || continue
+        t=/etc/apt/$p/$(basename "$f")
+        [[ -e $t ]] && continue # existing files are never overwritten
+        install_root "$f" "$t"
+      done
     done
     if [[ -d $src/sources.list.d ]]; then
       for f in "$src"/sources.list.d/*; do
@@ -84,12 +96,12 @@ import_all() {
           echo "  skipped $(basename "$f") (Debian sources, different release)"; continue
         fi
         [[ -e $t ]] && { echo "  kept existing $(basename "$f")"; continue; }
-        run $sudo cp -a "$f" "$t"
+        install_root "$f" "$t"
       done
     fi
     if [[ -f $src/sources.list && $old == "$new" ]] && grep -qE '^\s*deb ' "$src/sources.list"; then
       if ! grep -qE '^\s*deb ' /etc/apt/sources.list 2>/dev/null; then
-        run $sudo cp -a "$src/sources.list" /etc/apt/sources.list
+        install_root "$src/sources.list" /etc/apt/sources.list
       fi
     fi
   fi
@@ -103,8 +115,12 @@ import_all() {
   done < "$dir/apt/manual.txt"
   echo "  ${#avail[@]} available, ${#missing[@]} unavailable"
   if ((${#missing[@]})); then
-    printf '%s\n' "${missing[@]}" > "$dir/apt/missing.txt"
-    echo "  unavailable packages listed in $dir/apt/missing.txt"
+    if ((dry)); then
+      printf '  unavailable: %s\n' "${missing[*]}"
+    else
+      printf '%s\n' "${missing[@]}" > "$dir/apt/missing.txt"
+      echo "  unavailable packages listed in $dir/apt/missing.txt"
+    fi
   fi
   if ((${#avail[@]})); then
     run $sudo apt-get install -y "${avail[@]}"
@@ -148,6 +164,6 @@ done
 case $cmd in
   export) export_all ;;
   import) import_all ;;
-  -h|--help|help|"") sed -n '2,5p' "$0" | sed 's/^# \?//' ;;
+  -h|--help|help|"") sed -n '2,5p' "$self" | sed 's/^# \?//' ;;
   *) die "Unknown command: $cmd (use export or import)" ;;
 esac

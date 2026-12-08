@@ -16,6 +16,7 @@ C_bg3=665c54
 C_bg4=7c6f64 # dimmed text, "bright black"
 
 # Foregrounds
+C_gray_d=928374 # dimmed grey (border of low-urgency notifications)
 C_gray=a89984
 C_fg=ebdbb2
 C_fg_b=fbf1c7

@@ -164,7 +164,9 @@ check() {
     done < <(grep -ohiE '#[0-9a-f]{6}\b' "$(pkgfile "$f")" | tr 'A-F' 'a-f')
   done
   # swaylock writes colours without '#', optionally followed by 2 alpha digits
+  # (alpha 00 is fully transparent: the colour itself does not matter)
   while read -r c; do
+    [[ ${#c} == 8 && $c == *00 ]] && continue
     [[ -n ${known[${c:0:6}]:-} ]] || { printf 'swaylock/config: %s is not in the palette\n' "${c:0:6}"; bad=1; }
   done < <(sed -nE 's/^[a-z-]*color=([0-9a-fA-F]{6,8})$/\1/p' "$(pkgfile swaylock/config)" | tr 'A-F' 'a-f')
   return $bad

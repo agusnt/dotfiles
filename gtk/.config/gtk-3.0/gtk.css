@@ -1,0 +1,25 @@
+/* Thunar: pure black instead of Adwaita's dark grey (only this app: window.thunar) */
+window.thunar,
+window.thunar * {
+  background-color: #000000;
+  background-image: none;
+}
+
+/* Path bar and search entry: a hair lighter so they stand out */
+window.thunar entry {
+  background-color: #1d2021;
+}
+
+/* Keep selections readable on black */
+window.thunar .view:selected,
+window.thunar iconview:selected,
+window.thunar treeview.view:selected {
+  background-color: #3c3836;
+}
+
+/* Hover on toolbar/menu items */
+window.thunar button:hover,
+window.thunar menuitem:hover,
+window.thunar menubar > menuitem:hover {
+  background-color: #1d2021;
+}
