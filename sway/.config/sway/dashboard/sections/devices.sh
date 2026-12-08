@@ -38,6 +38,10 @@ data_bt() {
     ubat[$u_mac]=$u_pct
   done < <(upower_bt)
 
+  if ! compgen -G '/sys/class/bluetooth/hci*' >/dev/null; then
+    printf '%sno Bluetooth adapter%s\n' "$DIMC" "$R"
+    return
+  fi
   if command -v bluetoothctl >/dev/null; then
     powered=$(bluetoothctl show 2>/dev/null | awk '/Powered:/ {print $2}')
     if [[ $powered == no ]]; then
@@ -83,7 +87,7 @@ data_bt() {
   done < <(upower_bt)
 
   if ((n == 0)); then
-    if [[ -z $powered ]] && ! command -v upower >/dev/null; then
+    if ! command -v bluetoothctl >/dev/null && ! command -v upower >/dev/null; then
       printf '%sneither bluetoothctl nor upower installed%s\n' "$DIMC" "$R"
     else
       printf 'Adapter   on, no device connected\n'

@@ -10,7 +10,9 @@
 # $XDG_RUNTIME_DIR/bar-debug.log, truncated on every start. Combine it with
 # --once for a short trace: `bar.sh --once --log`.
 
+unset LC_ALL            # it would override the settings below
 export LC_NUMERIC=C     # '.' as decimal separator (EPOCHREALTIME, read -t)
+export LC_MESSAGES=C    # the output of pactl and nmcli is parsed: never translated
 export LC_TIME=C        # dates always in English
 export LC_CTYPE=C.UTF-8 # ${var:0:n} must cut characters, not bytes
 once=0 debug=0
@@ -90,7 +92,13 @@ read -r -t 2 -u "$lay_fd" layout_raw
 # when PulseAudio/PipeWire reports a change, or every 30 s as a safety net.
 # Without pactl they fall back to polling every 2 s.
 if [[ -v have[pactl] ]]; then
-  exec {aud_fd}< <(pactl subscribe 2>/dev/null | grep --line-buffered -E "sink|source|server")
+  # pactl exits when pipewire-pulse restarts: subscribe again, and print a line
+  # so the state is read once more
+  exec {aud_fd}< <(while :; do
+    pactl subscribe 2>/dev/null | grep --line-buffered -E "sink|source|server"
+    echo resync
+    sleep 5
+  done)
 else
   aud_fd=""
 fi
@@ -123,12 +131,16 @@ handle_click() {
 ((once)) || printf '{"version":1,"click_events":true}\n[\n'
 
 prev_blocks=
+fast=0      # 1: this pass was triggered by a click, within the same second
+click_eof=0 # 1: swaybar closed the click stream
 
 for ((t = 0; ; t++)); do
   # Every second (all builtins, no processes)
-  mod_cpu
-  mod_ram
-  mod_temp
+  if ((!fast)); then
+    mod_cpu
+    mod_ram
+    mod_temp
+  fi
   printf -v date '%(%a %d/%m %H:%M)T' -1
   wg=""
   [[ -n $WG_IFACE ]] && { [[ -e /sys/class/net/$WG_IFACE ]] && wg=$ICON_VPN_UP || wg=$ICON_VPN_DOWN; }
@@ -147,7 +159,7 @@ for ((t = 0; ; t++)); do
   ((once)) || while read -t 0 -u "$click_fd" && read -r -u "$click_fd" click; do handle_click; done
 
   # Own intervals (BAR_SCHEDULE in lib/settings.sh)
-  for _e in "${BAR_SCHEDULE[@]}"; do
+  ((fast)) || for _e in "${BAR_SCHEDULE[@]}"; do
     ((t % ${_e%% *} == 0)) && declare -F "${_e#* }" >/dev/null && "${_e#* }"
   done
   audio_dirty=0
@@ -156,9 +168,9 @@ for ((t = 0; ; t++)); do
       read -r -u "$aud_fd" _ || break
       audio_dirty=1
     done
-    ((t % 30 == 0)) && audio_dirty=1
+    ((!fast && t % 30 == 0)) && audio_dirty=1
   else
-    ((t % 2 == 0)) && audio_dirty=1
+    ((!fast && t % 2 == 0)) && audio_dirty=1
   fi
   ((audio_dirty)) && {
     mod_vol
@@ -221,9 +233,24 @@ for ((t = 0; ; t++)); do
     break
   fi
 
-  # Sleep until the start of the next second
+  # Sleep until the start of the next second. The wait is a read on the click
+  # stream, so a click is handled and drawn at once: that extra pass repeats the
+  # same second (t is not advanced) and skips everything tied to the clock.
   us=$((1000000 - 10#${EPOCHREALTIME#*.}))
   printf -v wait '0.%06d' $((us % 1000000))
   ((us == 1000000)) && wait=1
-  read -rt "$wait" -u "$sleep_fd"
+  fast=0
+  if ((click_eof)); then
+    read -rt "$wait" -u "$sleep_fd"
+  else
+    read -r -t "$wait" -u "$click_fd" click
+    rc=$?
+    if ((rc == 0)); then
+      handle_click
+      fast=1
+      t=$((t - 1))
+    elif ((rc <= 128)); then
+      click_eof=1 # end of file, not a timeout: do not spin on it
+    fi
+  fi
 done

@@ -16,7 +16,9 @@ check() { # check DESCRIPTION ACTUAL EXPECTED
 }
 
 # --- Syntax -------------------------------------------------------------
-for f in "$dir"/bar.sh "$dir"/icons.sh "$dir"/modules/*.sh; do
+for f in "$dir"/bar.sh "$dir"/icons.sh "$dir"/modules/*.sh "$dir"/../dashboard/*.sh \
+  "$dir"/../dashboard/sections/*.sh "$dir"/../lib/*.sh "$dir"/../scripts/*.sh; do
+  [[ $(head -n 1 "$f") == *python* ]] && continue
   bash -n "$f" 2>"$tmp/err"
   check "syntax ${f#"$dir"/}" "$(<"$tmp/err")" ""
 done
@@ -115,7 +117,7 @@ done
   swaymsg() {
     echo '{"layout":"splith","nodes":[{"layout":"output","nodes":[{"layout":"splitv","nodes":[{"layout":"tabbed","nodes":[{"layout":"none","focused":false,"nodes":[]},{"layout":"none","focused":true,"nodes":[]}]}]}]}]}'
   }
-  check "layout_probe" "$(layout_probe)" "tabbed|splitv"
+  check "layout_probe" "$(layout_probe)" "tabbed|splitv|0"
   unset -f swaymsg
 
   # Temperature notice fires once
@@ -143,6 +145,7 @@ done
   echo balanced >"$prof_file"
   gov_name
   check "gov balanced" "$REPLY" balanced
+  exit "$fail" # the failures recorded inside this subshell
 ) || fail=1
 
 # --- Smoke test: bar.sh --once with stubbed commands -------------------------
@@ -150,7 +153,7 @@ stubs=$tmp/stubs
 mkdir "$stubs"
 stub() { printf '#!/bin/sh\n%s\n' "$2" >"$stubs/$1" && chmod +x "$stubs/$1"; }
 stub swaymsg 'case "$*" in *subscribe*) exit 0 ;; *get_inputs*) echo "[{\"type\":\"keyboard\",\"xkb_active_layout_name\":\"English (US)\",\"xkb_layout_names\":[\"English (US)\",\"Spanish\"]}]" ;; *) echo "{\"nodes\":[]}" ;; esac'
-stub nmcli 'case "$*" in *monitor*) sleep 1 ;; *"connection show"*) echo "Home:802-11-wireless:wlan0" ;; *"wifi list"*) echo "*:Home:80" ;; esac'
+stub nmcli 'case "$*" in *monitor*) sleep 1 ;; *"connection show"*) echo "802-11-wireless:wlan0:Home" ;; *"wifi list"*) echo "*:Home:80" ;; esac'
 stub wpctl 'echo "Volume: 0.40"'
 stub makoctl 'echo default'
 out=$(PATH="$stubs:$PATH" XDG_RUNTIME_DIR=$tmp timeout 30 bash "$dir/bar.sh" --once 2>"$tmp/bar.err")

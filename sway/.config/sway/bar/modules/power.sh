@@ -6,7 +6,7 @@ bat_notified=0
 bat_full_notified=1 # 1 at start: no notice if the battery is already full when the bar starts
 
 mod_battery() {
-  local d=${bat[0]} cap status now=0 full=0 rate=0 mins="" icon time="" label=left
+  local d=${bat[0]} cap status now=0 full=0 rate=0 mins="" icon time="" label=left limit=100
   battery=""
   [[ -d $d ]] || return
   read -r cap <"$d/capacity"
@@ -20,11 +20,13 @@ mod_battery() {
     read -r full <"$d/charge_full"
     read -r rate <"$d/current_now"
   fi
+  rate=${rate#-} # some drivers report a negative current while discharging
   if ((rate > 0)); then
     case $status in
     Discharging) mins=$((now * 60 / rate)) ;;
     Charging)
-      mins=$(((full - now) * 60 / rate))
+      # A badly calibrated battery can be above its "full" value
+      ((full > now)) && mins=$(((full - now) * 60 / rate))
       label="until full"
       ;;
     esac
@@ -46,11 +48,13 @@ mod_battery() {
     fi
   fi
   [[ $status != Discharging ]] && bat_notified=0
-  # Charge complete (useful with a charge limit): one notice per charge
-  if ((cap >= 100)) && [[ $status != Discharging ]]; then
+  # Charge complete: one notice per charge. With a charge limit the battery
+  # stops below 100%, at the threshold, and reports Full or "Not charging"
+  [[ -r $d/charge_control_end_threshold ]] && read -r limit <"$d/charge_control_end_threshold"
+  if [[ $status != Discharging ]] && { ((cap >= 100)) || { [[ $status != Charging ]] && ((cap >= limit)); }; }; then
     ((bat_full_notified)) || notify "Battery full" "You can unplug the charger"
     bat_full_notified=1
-  elif ((cap < 100)) || [[ $status == Discharging ]]; then
+  else
     bat_full_notified=0
   fi
 }

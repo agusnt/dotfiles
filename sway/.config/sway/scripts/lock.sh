@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# Lock the screen. The only place with the swaylock options (used by the
-# key binding, swayidle and lid.sh). Does nothing if already locked.
+# Lock the screen: the single entry point (key binding, swayidle, lid.sh and the
+# power menu). Only the background is chosen here; every other swaylock option
+# lives in ~/.config/swaylock/config. Does nothing if already locked.
 
 pgrep -x swaylock >/dev/null && exit 0
 
-bg=${LOCK_BG:-/usr/share/images/desktop-base/desktop-background}
+# Picture of the day (see wallpaper.sh) or, without one, the default background
+bg=${LOCK_BG:-${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper/current}
+[ -r "$bg" ] || bg=/usr/share/images/desktop-base/desktop-background
 if [ -r "$bg" ]; then
-  img=(-i "$bg" -s fill)
+  img=(-i "$bg")
 else
   img=(-c 282828)
 fi
 
-swaylock -f "${img[@]}" --ignore-empty-password --show-failed-attempts
+swaylock -f "${img[@]}"

@@ -14,7 +14,6 @@ loc=$(awk -F'\t' -v tz="$tz" '$3 == tz && $1 !~ /^#/ {
   la = substr(c, 1, k); lo = substr(c, k + 1)
   sl = substr(la, 1, 1) == "-" ? -1 : 1; la = substr(la, 2)
   so = substr(lo, 1, 1) == "-" ? -1 : 1; lo = substr(lo, 2)
-  d = (length(la) == 4) ? 2 : 2
   lat = substr(la, 1, 2) + substr(la, 3, 2) / 60 + (length(la) > 4 ? substr(la, 5, 2) / 3600 : 0)
   lon = substr(lo, 1, 3) + substr(lo, 4, 2) / 60 + (length(lo) > 5 ? substr(lo, 6, 2) / 3600 : 0)
   printf "%.2f:%.2f", sl * lat, so * lon

@@ -12,12 +12,13 @@ xkcd_random() {
   max=$(xkcd_json | jq -r .num) || return
   [[ $max == +([0-9]) ]] || return
   echo $((RANDOM % max + 1)) >"$cache/xkcd.num"
-  rm -f "$cache"/xkcd_*
+  drop_cache xkcd_
 }
 
 # xkcd_latest: back to the latest comic
 xkcd_latest() {
-  rm -f "$cache/xkcd.num" "$cache"/xkcd_*
+  rm -f "$cache/xkcd.num"
+  drop_cache xkcd_
 }
 
 data_xkcd() {
@@ -57,18 +58,27 @@ data_xkcd() {
   rm -f "$tmp"
 }
 
+# Returns 1 without printing anything when the comic on screen is still the
+# current one: a sixel image is several MB, too much to send on every refresh.
+xkcd_drawn=""
 sec_xkcd() {
-  local n=""
+  local n="" key sig
   [[ -r $cache/xkcd.num ]] && read -r n <"$cache/xkcd.num"
+  XKCD_H=$(($(tput lines 2>/dev/null || echo 40) - 14))
+  ((XKCD_H < 10)) && XKCD_H=10
+  export XKCD_H
+  # Cache per comic, size and kind of drawing (sixel or text)
+  key="xkcd_${n:-latest}_${cols}x${XKCD_H}"
+  ((cell_w > 0)) && key+=_s
+  sig="$key $(stat -c '%Y %s' "$cache/$key" 2>/dev/null)"
+  [[ $sig == "$xkcd_drawn" ]] && { cached "$key" 3600 data_xkcd >/dev/null; return 1; }
+  xkcd_drawn=$sig
   center_lines $((cols + 2 * MARGIN)) "${CYN}xkcd${R}  ${DIMC}(x: random · X: latest)${R}"
   echo
   if ! command -v chafa >/dev/null; then
     printf '%sinstall chafa to draw the comic%s\n' "$DIMC" "$R"
     return
   fi
-  XKCD_H=$(($(tput lines 2>/dev/null || echo 40) - 14))
-  ((XKCD_H < 10)) && XKCD_H=10
-  export XKCD_H
-  # Cache per comic and size; the latest one is refreshed hourly
-  cached "xkcd_${n:-latest}_${cols}x${XKCD_H}${cell_w:+_s}" 3600 data_xkcd
+  # The latest one is refreshed hourly
+  cached "$key" 3600 data_xkcd
 }

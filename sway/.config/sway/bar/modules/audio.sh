@@ -78,6 +78,7 @@ click_vol() {
   3) run pavucontrol ;;
   *) "$dir/../scripts/vol.sh" mute ;;
   esac
+  mod_vol # show the new value at once, without waiting for the pactl event
 }
 
 click_mic() {
@@ -87,4 +88,5 @@ click_mic() {
   5) wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 2%- ;;
   *) "$dir/../scripts/mic.sh" ;;
   esac
+  mod_vol
 }

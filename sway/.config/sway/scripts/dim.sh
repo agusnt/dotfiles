@@ -2,8 +2,9 @@
 """Dim unfocused tiling windows.
 
 The focused window and every floating window stay opaque; all other windows
-get DIM_OPACITY. The whole tree is recomputed on each window event, so there
-is no state that can get out of sync. Opacity is restored on exit.
+get DIM_OPACITY. The tree is recomputed on the window events that can change
+that, and only the windows whose opacity differs from the last value sent get
+a command. Opacity is restored on exit.
 """
 
 import signal
@@ -12,6 +13,13 @@ import sys
 import i3ipc
 
 DIM_OPACITY = 0.90
+
+# Window events that can change which windows are dimmed. Others (above all
+# "title", sent by terminals on every prompt) are ignored.
+CHANGES = ('focus', 'new', 'close', 'move', 'floating', 'fullscreen_mode')
+
+# Last opacity sent to each window, by container id
+sent = {}
 
 
 def is_floating(con):
@@ -23,15 +31,28 @@ def apply_opacity(ipc):
     """Set the opacity of every window according to the current focus."""
     tree = ipc.get_tree()
     focused = tree.find_focused()
+    alive = set()
     for con in tree.leaves():
         keep = is_floating(con) or (focused is not None and con.id == focused.id)
-        con.command('opacity %s' % (1 if keep else DIM_OPACITY))
+        value = 1 if keep else DIM_OPACITY
+        alive.add(con.id)
+        if sent.get(con.id) != value:
+            con.command('opacity %s' % value)
+            sent[con.id] = value
+    for con_id in set(sent) - alive:
+        del sent[con_id]
 
 
 def restore_opacity(ipc):
     """Make every window fully opaque again."""
     for con in ipc.get_tree().leaves():
         con.command('opacity 1')
+
+
+def on_window(ipc, event):
+    """Recompute on the events that matter."""
+    if event.change in CHANGES:
+        apply_opacity(ipc)
 
 
 def main():
@@ -47,8 +68,7 @@ def main():
     signal.signal(signal.SIGINT, on_exit)
 
     apply_opacity(ipc)
-    # Focus, new, close, move and floating changes are all window events
-    ipc.on(i3ipc.Event.WINDOW, lambda conn, _event: apply_opacity(conn))
+    ipc.on(i3ipc.Event.WINDOW, on_window)
     ipc.main()  # returns when sway exits
 
 

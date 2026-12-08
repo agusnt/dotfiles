@@ -48,12 +48,16 @@ data_net() {
     while read -r line; do
       [[ $line == '*:'* ]] && {
         ssid=${line#*:}
+        ssid=${ssid//\\:/:} # nmcli escapes the colons of the name
         break
       }
     done < <(nmcli -t -f IN-USE,SSID device wifi list --rescan no 2>/dev/null)
     printf 'Link      %s  %s%s\n' "$ifn" "${ip%/*}" "${ssid:+  ($ssid)}"
   fi
-  if [[ -e /sys/class/net/nas ]]; then
+  # WireGuard interface from lib/settings.sh (empty: no VPN on this machine)
+  if [[ -z $WG_IFACE ]]; then
+    :
+  elif [[ -e /sys/class/net/$WG_IFACE ]]; then
     printf 'VPN       %sup%s\n' "$GRN" "$R"
   else
     printf 'VPN       %sdown%s\n' "$RED" "$R"

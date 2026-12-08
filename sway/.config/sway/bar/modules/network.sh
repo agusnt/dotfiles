@@ -13,8 +13,10 @@ declare -A metered_cache
 # One line: wifi|has_wlan|signal|eth_dev|eth_name|metered|ssid
 net_probe() {
   local out name type dev wifi="" eth_dev="" eth_name="" m="" line ssid="" sig=0 has_wlan=""
-  out=$(nmcli -t -f NAME,TYPE,DEVICE connection show --active 2>/dev/null)
-  while IFS=: read -r name type dev; do
+  # The name goes last: it is free text and nmcli escapes its colons as "\:"
+  out=$(nmcli -t -f TYPE,DEVICE,NAME connection show --active 2>/dev/null)
+  while IFS=: read -r type dev name; do
+    name=${name//\\:/:}
     case $type in
     802-11-wireless) wifi=1 ;;
     802-3-ethernet)

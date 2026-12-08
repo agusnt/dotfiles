@@ -40,12 +40,11 @@ data_updates() {
   if ((n > 0)); then printf 'Updates   %s%d pending%s\n' "$YEL" "$n" "$R"; else printf 'Updates   %sup to date%s\n' "$GRN" "$R"; fi
 }
 
-# A reboot is needed when apt asks for it or a newer kernel (same flavour) is installed
+# A reboot is needed when Debian's flag file says so (same rule as the bar,
+# see mod_reboot in bar/modules/alerts.sh)
 data_reboot() {
-  local running=$(uname -r) newest
-  newest=$(ls -1 /lib/modules 2>/dev/null | grep -- "-${running##*-}\$" | sort -V | tail -n1)
-  if [[ -e /var/run/reboot-required ]] || [[ -n $newest && $newest != "$running" ]]; then
-    printf 'Reboot    %sneeded%s  (running %s, installed %s)\n' "$YEL" "$R" "$running" "${newest:-?}"
+  if [[ -e /var/run/reboot-required ]]; then
+    printf 'Reboot    %sneeded%s\n' "$YEL" "$R"
   else
     printf 'Reboot    %snot needed%s\n' "$GRN" "$R"
   fi
@@ -108,7 +107,7 @@ sec_hardware() {
   if [[ -n $t ]]; then
     t=$((t / 1000))
     printf 'Temp      '
-    if ((t >= 80)); then printf '%s%d°C%s\n' "$RED" "$t" "$R"; elif ((t >= 70)); then printf '%s%d°C%s\n' "$YEL" "$t" "$R"; else printf '%d°C\n' "$t"; fi
+    if ((t >= TEMP_CRIT)); then printf '%s%d°C%s\n' "$RED" "$t" "$R"; elif ((t >= TEMP_WARN)); then printf '%s%d°C%s\n' "$YEL" "$t" "$R"; else printf '%d°C\n' "$t"; fi
   fi
 
   # Average current CPU frequency

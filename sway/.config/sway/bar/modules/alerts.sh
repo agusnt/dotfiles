@@ -54,32 +54,22 @@ mod_backup() {
   backup_c=$RED
 }
 
-# Reboot needed after an update: Debian's flag file (update-notifier-common /
-# needrestart) or, failing that, an installed kernel newer than the running one
+# Reboot needed after an update: Debian's flag file (written by
+# update-notifier-common / needrestart)
 mod_reboot() {
-  local running k newest
   reboot=""
   reboot_info="No reboot needed"
-  if [[ -e /var/run/reboot-required ]]; then
-    reboot_info="Reboot required"
-    [[ -r /var/run/reboot-required.pkgs ]] &&
-      reboot_info+=$'\n'$(sort -u /var/run/reboot-required.pkgs)
-  else
-    read -r running </proc/sys/kernel/osrelease
-    newest=$running
-    for k in /boot/vmlinuz-*; do
-      k=${k#/boot/vmlinuz-}
-      [[ $k == "$running" || $k == *.dpkg-* ]] && continue
-      [[ $(printf '%s\n%s\n' "$newest" "$k" | sort -V | tail -n1) == "$k" ]] && newest=$k
-    done
-    [[ $newest != "$running" ]] || return
-    reboot_info="Kernel $newest installed, running $running"
-  fi
+  [[ -e /var/run/reboot-required ]] || return
+  reboot_info="Reboot required"
+  [[ -r /var/run/reboot-required.pkgs ]] &&
+    reboot_info+=$'\n'$(sort -u /var/run/reboot-required.pkgs)
   reboot="$ICON_REBOOT"
 }
 
-# Errors written to $log since the last click on the indicator
+# Errors written to $log since the bar started or since the last click on the
+# indicator (the log outlives the bar, so older errors do not count)
 log_seen=0
+[[ -n ${log:-} && -f $log ]] && log_seen=$(stat -c %s "$log")
 
 mod_log() {
   local size
@@ -107,4 +97,5 @@ click_reboot() { notify "Reboot" "$reboot_info"; }
 click_log() {
   notify "Bar errors" "$(tail -n 5 "$log")"
   log_seen=$log_size
+  log_s=""
 }

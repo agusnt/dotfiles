@@ -25,7 +25,7 @@ set_city() {
   mkdir -p "$(dirname "$CITY_FILE")"
   printf '%s\n' "$1" >"$CITY_FILE"
   CITY=$1
-  rm -f "$cache"/weather*
+  drop_cache weather
 }
 
 case $1 in
@@ -160,8 +160,8 @@ draw() {
   if [[ ${TAB_NAMES[tab]} == xkcd ]]; then
     out=${out//$'\n'/$'\e[K\n'}
     printf '\e[H\n%s' "$out"
-    sec_xkcd
-    printf '\e[J'
+    # Nothing below the header is touched while the comic is the same
+    sec_xkcd && printf '\e[J'
     return
   else
     # Distribute the tab's sections: each one goes to the shortest column
@@ -196,6 +196,7 @@ set_tab() {
   local n=${#TAB_NAMES[@]}
   tab=$((($1 % n + n) % n))
   printf '\e[2J'
+  xkcd_drawn="" # the screen is empty again: the comic has to be sent once more
 }
 
 trap 'printf "\e[?25h"' EXIT
@@ -233,7 +234,7 @@ while :; do
   [1-9]) ((key <= ${#TAB_NAMES[@]})) && set_tab $((key - 1)) ;;
   x) (xkcd_random &) >/dev/null 2>&1 ;; # random xkcd
   X) xkcd_latest ;;
-  r) rm -f "$cache"/borg* ;; # drop the cached borgmatic result (e.g. after fixing ssh)
+  r) drop_cache borg ;; # drop the cached borgmatic result (e.g. after fixing ssh)
   c) choose_city ;;
   esac
 done
