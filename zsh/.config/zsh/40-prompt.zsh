@@ -1,9 +1,10 @@
 ###############################################################################
-# Tmux config
+# Prompt
 ###############################################################################
 
-autoload -Uz vcs_info
-precmd() { vcs_info }
+autoload -Uz vcs_info add-zsh-hook
+zstyle ':vcs_info:*' enable git   # do not probe every VCS backend on each prompt
+add-zsh-hook precmd vcs_info
 
 setopt PROMPT_SUBST
 
@@ -16,8 +17,9 @@ function prompt_ssh_indicator() {
   fi
 }
 
+_prompt_ssh=$(prompt_ssh_indicator)   # constant for the session: computed once
 NEWLINE=$'\n'
-PROMPT='%B$(prompt_ssh_indicator)%b[%2d]%b${vcs_info_msg_0_}${NEWLINE}%F{green}%b%f '
+PROMPT='%B${_prompt_ssh}%b[%2d]%b${vcs_info_msg_0_}${NEWLINE}%F{green}%b%f '
 
 zstyle ':vcs_info:git:*' formats '%F{yellow}[ %b]'
 

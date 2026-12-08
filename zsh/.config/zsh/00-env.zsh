@@ -1,19 +1,25 @@
 ###############################################################################
 # Path
 ###############################################################################
+# -U: no duplicates when shells nest (every tmux pane would prepend them again)
+typeset -U path PATH
 export PATH=~/.local/bin:/usr/local/bin/:~/.npm-global/bin:/sbin/:~/.cargo/bin:$PATH
 export EDITOR=nvim
 # Change GO directory
 export GOPATH=$HOME/.local/share/go
 
 ###############################################################################
-# Globar Vars
+# Global Vars
 ###############################################################################
-export XDG_CURRENT_DESKTOP=sway
-export XDG_SESSION_TYPE=wayland
-export MOZ_ENABLE_WAYLAND=1
-export QT_QPA_PLATFORM=wayland
-export QT_QPA_PLATFORMTHEME=gtk3
+# Desktop session (sway on Wayland): only on the local Linux machine, not over
+# ssh (breaks Qt apps with ssh -X), in a container or on macOS
+if [[ $OSTYPE == linux* && -z $SSH_CONNECTION && ! -f /.dockerenv ]]; then
+  export XDG_CURRENT_DESKTOP=sway
+  export XDG_SESSION_TYPE=wayland
+  export MOZ_ENABLE_WAYLAND=1
+  export QT_QPA_PLATFORM=wayland
+  export QT_QPA_PLATFORMTHEME=gtk3
+fi
 export JAVA_HOME=/usr/
 
 # eza's defaults are bold almost everywhere: reset them and redefine without bold

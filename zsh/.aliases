@@ -1,5 +1,7 @@
 # Sudo
-alias please='sudo $(fc -ln -1)'  # rerun the last command with sudo
+# Rerun the last command with sudo (through a shell, so quotes, pipes and
+# redirections of the original line still work)
+please() { sudo zsh -c "$(fc -ln -1)" }
 
 # Network
 alias wgup='sudo wg-quick up ~/.config/wireguard/nas.conf'
@@ -16,11 +18,13 @@ alias ..='cd ..'
 alias ...='cd ../..'
 alias -- -='cd -'
 
-# Eza as ls
-alias ls='eza --group-directories-first --icons=auto'
-alias ll='eza -l --group-directories-first --icons=auto --git'
-alias la='eza -la --group-directories-first --icons=auto --git'
-alias lt='eza --tree --level=2 --icons=auto'
+# Eza as ls (plain ls where it is not installed)
+if command -v eza >/dev/null; then
+  alias ls='eza --group-directories-first --icons=auto'
+  alias ll='eza -l --group-directories-first --icons=auto --git'
+  alias la='eza -la --group-directories-first --icons=auto --git'
+  alias lt='eza --tree --level=2 --icons=auto'
+fi
 
 # bat as cat (the binary is called batcat on Debian/Ubuntu)
 if command -v bat >/dev/null; then
@@ -65,12 +69,3 @@ alias gpl='git pull --rebase'
 # tmux
 alias ta='tmux new-session -A -s'  # usage: ta name (attach or create)
 alias tl='tmux ls'
-
-# Development
-alias devup='devcontainer up --workspace-folder .'
-alias devcon='devcontainer exec --workspace-folder . bash'
-alias devdown='docker stop $(docker ps -q --filter "label=devcontainer.local_folder=$PWD")'
-alias devrebuild='devcontainer up --workspace-folder . --remove-existing-container'
-alias claude='devup && devcontainer exec --workspace-folder . claude --resume'
-alias claudeNew='devup && devcontainer exec --workspace-folder . claude'
-alias dps='docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'

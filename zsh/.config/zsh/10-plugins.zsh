@@ -5,11 +5,17 @@ if [ ! -d ~/.zsh ]; then
     mkdir -p ~/.zsh
 fi
 
-# Antigen as plugin management
-if [ ! -f ~/.zsh/antigen.zsh ]; then
-    curl -L git.io/antigen > ~/.zsh/antigen.zsh
+# Antigen as plugin management: a pinned release over https, written to a
+# temporary file first so a failed download never leaves a broken antigen.zsh
+if [ ! -s ~/.zsh/antigen.zsh ]; then
+    curl -fsSL https://raw.githubusercontent.com/zsh-users/antigen/v2.2.3/bin/antigen.zsh \
+        -o ~/.zsh/antigen.zsh.tmp && mv ~/.zsh/antigen.zsh.tmp ~/.zsh/antigen.zsh
 fi
 
+if [ ! -s ~/.zsh/antigen.zsh ]; then
+    print -u2 "zsh: could not download antigen, plugins are disabled"
+    return
+fi
 source ~/.zsh/antigen.zsh
 
 # Needed before the first prompt: keymaps, completion and fzf
@@ -23,8 +29,6 @@ antigen bundle hlissner/zsh-autopair # Close quotes and brackets
 if [[ "$OSTYPE" == "darwin"* ]]; then
     antigen bundle osx
 fi
-
-antigen theme https://github.com/sbugzu/gruvbox-zsh gruvbox
 
 antigen apply # We are ready
 
@@ -52,7 +56,7 @@ done
 unset _p
 
 export AUTO_NOTIFY_THRESHOLD=60
-export AUTO_NOTIFY_IGNORE=(nvim vim tmux ssh yazi y less man htop btop claude lazygit fzf)
+export AUTO_NOTIFY_IGNORE=(nvim vim tmux ssh yazi y less man htop btop lazygit fzf)
 # replace the plugin's sender (defined once it loads) so notifications go out as low urgency
 # (_auto_notify_send is the plugin's precmd hook: the sender is _auto_notify_message)
 _auto_notify_low() {  # command elapsed exit_code
@@ -70,5 +74,5 @@ function zvm_after_init() {
 }
 
 # z / zi: jump to frequently used directories (also used by tmux-sessionx)
-command -v zoxide >/dev/null && zsh-defer eval '$(zoxide init zsh)'
+command -v zoxide >/dev/null && zsh-defer -c 'eval "$(zoxide init zsh)"'
 

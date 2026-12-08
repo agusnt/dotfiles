@@ -14,20 +14,17 @@ function y() {
 ###############################################################################
 # SSH stuff
 ###############################################################################
-if [ -z "$SSH_AUTH_SOCK" ]; then
-   eval "$(ssh-agent -s)" >/dev/null
+# One agent per login session on a fixed socket, shared by every terminal and
+# tmux pane (a new agent per shell is never killed and forgets the loaded keys).
+# To cache a key passphrase for a while: "AddKeysToAgent 30m" in ~/.ssh/config.
+if [[ -z $SSH_AUTH_SOCK ]]; then
+  export SSH_AUTH_SOCK=${XDG_RUNTIME_DIR:-$HOME/.ssh}/ssh-agent.sock
+  ssh-add -l &>/dev/null
+  if (( $? == 2 )); then   # 2: no agent answers on that socket
+    rm -f $SSH_AUTH_SOCK
+    eval "$(ssh-agent -s -a $SSH_AUTH_SOCK)" >/dev/null
+  fi
 fi
-
-# Not ask for password for 30 min
-function _ssh_auto_add() {
-  # Uncomment if the key pass has password
-  #if ! ssh-add -l | grep -q "$(ssh-keygen -lf ~/.ssh/id_ed25519 | awk '{print $2}')"; then
-  #  ssh-add -t 30m ~/.ssh/id_ed25519
-  #fi
-  command "$@"
-}
-function ssh() { _ssh_auto_add ssh "$@"; }
-function rsync() { _ssh_auto_add rsync "$@"; }
 
 # pack / unpack / unpack --listed live in ~/.zsh_archive
 [ -f ~/.zsh_archive ] && source ~/.zsh_archive

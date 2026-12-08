@@ -54,7 +54,7 @@ pack () {
   *.tgz)     tar -czvf $1 ${@:2}  ;;
   *.zip)     zip -r $1 ${@:2}     ;;
   *.Z)       compress $1          ;;
-  *.7z)      7z a $1              ;;
+  *.7z)      7z a $1 ${@:2}      ;;
   *)         echo "don't know how to compress $1..." ;;
   esac
 }
