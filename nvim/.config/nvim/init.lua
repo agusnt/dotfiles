@@ -12,7 +12,7 @@ require('plugins/pack')
 require('config/colorschema') -- Colorscheme (needs gruvbox from pack)
 require('plugins/ui')         -- Centered window (must be ready before the first draw)
 
--- Mason binaries must be on PATH before any server starts (mason.setup does the same)
+-- Mason binaries must be on PATH before any server starts (mason itself loads later)
 vim.env.PATH = vim.fn.stdpath('data') .. '/mason/bin:' .. vim.env.PATH
 
 -- Everything below that is not needed for the first draw loads right after it

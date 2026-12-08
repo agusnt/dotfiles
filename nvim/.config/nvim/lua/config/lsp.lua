@@ -59,14 +59,8 @@ vim.lsp.config('texlab', {
 })
 
 -- Rust is handled by rustaceanvim (it starts rust-analyzer itself, so it is not in
--- config/servers.lua); Mason still installs the binary
-vim.g.rustaceanvim = {
-  server = {
-    default_settings = {
-      ['rust-analyzer'] = { check = { command = 'clippy' } },
-    },
-  },
-}
+-- config/servers.lua); Mason still installs the binary. Its settings
+-- (vim.g.rustaceanvim) are in config/vim.lua: this file loads too late for them.
 
 -- Grammar and spell checking (the default filetypes would cover every language).
 -- ltex-ls-plus replaces harper-ls: harper only knows English, ltex detects the language

@@ -5,6 +5,7 @@
 local servers = require('config/servers')
 
 require("mason").setup({
+  PATH = "skip", -- init.lua already puts mason/bin on PATH
   ui = {
     icons = {
       package_installed = "",

@@ -2,7 +2,7 @@
 -- @Author: Navarro Torres, Agustín
 -- @Email: agusnavarro11@gmail.com
 
--- Loaded from init.lua at startup (:Neorg must exist before any .norg buffer)
+-- Loaded on demand from init.lua: on the first .norg buffer or :Neorg command
 require("neorg").setup({
   load = { -- Neorg modules
     ["core.integrations.image"] = {},
@@ -68,7 +68,7 @@ vim.api.nvim_create_autocmd("FileType", {
   group = spell_group,
   pattern = "norg",
   callback = function(ev)
-    vim.wo.spell = true
+    vim.wo[0][0].spell = true -- :setlocal, so other buffers in this window do not inherit it
     set_spelllang(ev.buf)
     vim.api.nvim_create_autocmd({ "BufWritePost", "InsertLeave" }, {
       group = spell_group,

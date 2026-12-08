@@ -119,7 +119,15 @@ map("n", "<C-Left>", "<cmd>vertical resize -2<cr>", silent)  -- Narrower window
 map("n", "<C-Right>", "<cmd>vertical resize +2<cr>", silent) -- Wider window
 
 -- Neorg
-map('n', 'gO', function() require('plugins/neorg'); vim.cmd('Neorg toc') end) -- Table of contents
+-- Table of contents, only in .norg buffers: elsewhere gO stays the built-in
+-- LSP document symbols (Neorg is already loaded when a norg buffer exists)
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'norg',
+  group = vim.api.nvim_create_augroup('UserNorgKeys', { clear = true }),
+  callback = function(ev)
+    vim.keymap.set('n', 'gO', '<cmd>Neorg toc<CR>', { buffer = ev.buf, desc = 'Neorg table of contents' })
+  end,
+})
 
 -- LuaSnip
 local function jump(n)

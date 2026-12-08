@@ -11,8 +11,6 @@ vim.api.nvim_create_autocmd('PackChanged', {
     if name == 'LuaSnip' then
       if not data.active then vim.cmd.packadd('LuaSnip') end
       vim.system({ 'make', 'install_jsregexp' }, { cwd = data.path }):wait()
-    elseif name == 'telescope-fzy-native.nvim' then
-      vim.system({ 'make' }, { cwd = data.path }):wait()
     elseif name == 'blink.cmp' then
       -- Build the Rust fuzzy matcher only when the plugin changes, not on every startup
       if not data.active then vim.cmd.packadd('blink.cmp') end

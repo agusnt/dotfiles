@@ -40,11 +40,23 @@ vim.o.signcolumn = "yes:1"
 -- This variable must be enabled for colors to be applied properly
 vim.o.termguicolors = true
 
--- Conceal only where it is wanted (it hides quotes in JSON/Markdown otherwise)
+-- Conceal only where it is wanted (it hides quotes in JSON/Markdown otherwise).
+-- vim.wo[0][0] is :setlocal; plain vim.wo.x also sets the global value, which
+-- the next buffer shown in the window would inherit.
 vim.api.nvim_create_autocmd('FileType', {
   pattern = { 'norg', 'tex', 'plaintex', 'markdown' },
-  callback = function() vim.wo.conceallevel = 2 end,
+  callback = function() vim.wo[0][0].conceallevel = 2 end,
 })
+
+-- rustaceanvim reads this once, when the first Rust buffer is set up. That can
+-- be before config/lsp.lua loads (`nvim src/main.rs`), so it lives here.
+vim.g.rustaceanvim = {
+  server = {
+    default_settings = {
+      ['rust-analyzer'] = { check = { command = 'clippy' } },
+    },
+  },
+}
 
 -- Fold
 vim.opt.foldmethod = 'expr'
