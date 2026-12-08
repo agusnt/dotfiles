@@ -25,7 +25,7 @@ urgency.tags.coefficient=0.5
 
 # Reports (the TUI uses the "next" report by default)
 # Nerd Font icons instead of the letters in the dependency and recurrence columns
-depends.indicator=
+dependency.indicator=
 recurrence.indicator=
 report.next.columns=id,start.age,entry.age,depends.indicator,priority,project,tags,recur.indicator,scheduled.countdown,due.relative,until.remaining,description.count,urgency
 report.next.labels=ID,Active,Age,,P,Project,Tags,,Sch,Due,Until,Description,Urg
@@ -94,5 +94,6 @@ uda.taskwarrior-tui.keyconfig.select-all=V
 uda.taskwarrior-tui.keyconfig.annotate=A
 
 # Sync (TaskChampion server). URL, client_id and secret live in a file that is
-# not committed (see .gitignore). Without that file, sync is simply not configured.
+# not committed (see .gitignore). task refuses to start when an included file is
+# missing, so install.sh creates an empty one: sync is then simply not configured.
 include ~/.config/task/sync.local
