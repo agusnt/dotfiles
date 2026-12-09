@@ -14,16 +14,12 @@ function y() {
 ###############################################################################
 # SSH stuff
 ###############################################################################
-# One agent per login session on a fixed socket, shared by every terminal and
-# tmux pane (a new agent per shell is never killed and forgets the loaded keys).
-# To cache a key passphrase for a while: "AddKeysToAgent 30m" in ~/.ssh/config.
-if [[ -z $SSH_AUTH_SOCK ]]; then
-  export SSH_AUTH_SOCK=${XDG_RUNTIME_DIR:-$HOME/.ssh}/ssh-agent.sock
-  ssh-add -l &>/dev/null
-  if (( $? == 2 )); then   # 2: no agent answers on that socket
-    rm -f $SSH_AUTH_SOCK
-    eval "$(ssh-agent -s -a $SSH_AUTH_SOCK)" >/dev/null
-  fi
+# A single agent for the whole session: gcr-ssh-agent (systemd user socket,
+# unlocked with the login keyring). ssh-agent.socket and gpg-agent-ssh.socket
+# are disabled. Set unconditionally so tmux panes with an old environment and
+# shells started outside sway use the same agent (see environment.d too).
+if [[ -S ${XDG_RUNTIME_DIR}/gcr/ssh ]]; then
+  export SSH_AUTH_SOCK=${XDG_RUNTIME_DIR}/gcr/ssh
 fi
 
 # pack / unpack / unpack --listed live in ~/.zsh_archive
