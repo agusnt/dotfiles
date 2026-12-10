@@ -3,7 +3,8 @@
 # Hex values WITHOUT the leading '#'.
 #
 # - sway/bar/bar.sh sources this file directly.
-# - colors/apply.sh generates sway/colors.conf and foot/colors.ini from it.
+# - colors/apply.sh generates sway/colors.conf, foot/colors.ini, tmux/colors.conf
+#   and the Taskwarrior theme from it.
 # - mako, swaylock and wofi cannot include other files: they keep literal
 #   values, which `colors/apply.sh check` verifies against this palette.
 

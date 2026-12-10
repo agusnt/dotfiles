@@ -1,5 +1,5 @@
-# Taskwarrior + taskwarrior-tui. Colours live in ~/.config/task/gruvbox.theme.
-include ~/.config/task/gruvbox.theme
+# Taskwarrior + taskwarrior-tui. Colours live in ~/.config/task/colors.theme.
+include ~/.config/task/colors.theme
 
 # on-modify.timewarrior starts/stops the Timewarrior clock with `task start/stop`
 hooks=on

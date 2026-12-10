@@ -8,7 +8,8 @@ require('gruvbox').setup({ italic = { comments = true } })
 local function links()
   vim.api.nvim_set_hl(0, 'StatusLine', { link = 'Normal' })
   vim.api.nvim_set_hl(0, 'StatusLineNC', { link = 'NormalNC' })
-  vim.api.nvim_set_hl(0, 'SpecialKey', { fg = '#7c6f64', blend = 100 })
+  -- Dimmed, from the colorscheme's own palette (gruvbox dark4)
+  vim.api.nvim_set_hl(0, 'SpecialKey', { fg = require('gruvbox').palette.dark4, blend = 100 })
 end
 
 -- A colorscheme clears the highlights, so reapply after every :colorscheme

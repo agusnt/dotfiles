@@ -5,11 +5,11 @@ Sway cannot pick border colours per layout, so this listens to focus, move
 and key-binding events and re-issues `client.focused` with a colour that
 depends on the layout of the focused window's parent:
 
-  tabbed  -> TABBED_COLOR
-  stacked -> STACKED_COLOR
+  tabbed  -> TABBED_COLOR (palette name)
+  stacked -> STACKED_COLOR (palette name)
   other   -> the normal focused colour (same as 10-looks.conf)
 
-The default colour comes from colors.conf and is restored on exit.
+All colours come from colors.conf; the default is restored on exit.
 """
 
 import os
@@ -24,10 +24,8 @@ import i3ipc
 COLORS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            '..', 'colors.conf')
 DEFAULT = 'c_yellow'
-# Gruvbox Material (medium, dark) accents; not in colors.conf, which holds
-# the original Gruvbox palette
-TABBED_COLOR = '#7daea3'
-STACKED_COLOR = '#e78a4e'
+TABBED_COLOR = 'c_blue_b'
+STACKED_COLOR = 'c_orange_b'
 INDICATOR = 'c_aqua_b'
 TEXT = 'c_bg'
 
