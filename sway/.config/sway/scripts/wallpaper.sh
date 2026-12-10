@@ -5,7 +5,8 @@
 # Started by sway with exec_always: the first instance of the session stays in
 # the background and looks for a new picture every hour; later ones (a config
 # reload puts the default background back) only show the current picture again.
-# lock.sh uses the same picture ("current") for the lock screen.
+# lock.sh uses the same picture ("current") for the lock screen, and the colour
+# scheme (Material, with matugen) is taken from it.
 #
 # Offline or without curl/jq nothing changes: the last picture stays, or the
 # plain colour from 10-looks.conf if there was never one.
@@ -21,6 +22,16 @@ show() {
   local img
   img=$(readlink -f "$dir/current") && [ -r "$img" ] || return 1
   swaymsg "output * bg \"$img\" fill" >/dev/null
+}
+
+# colorize: Material colours from the current picture (matugen, through
+# ~/.config/colors/apply.sh, which also reloads sway, the bar, mako and tmux).
+# A no-op when they already come from this picture, or without matugen.
+colorize() {
+  local apply=$HOME/.config/colors/apply.sh img
+  [[ -x $apply ]] && command -v matugen >/dev/null || return 0
+  img=$(readlink -f "$dir/current") && [ -r "$img" ] || return 0
+  "$apply" image "$img" >/dev/null 9>&- || echo "wallpaper: no colours from $img" >&2
 }
 
 # fetch: download today's picture unless it is already there and point
@@ -62,6 +73,7 @@ if [[ ${1:-} == fetch ]]; then
   fetch || { echo "could not get the picture from Bing" >&2; exit 1; }
   cat "$dir/current.txt"
   show || { echo "sway did not accept $(readlink -f "$dir/current")" >&2; exit 1; }
+  colorize
   exit 0
 fi
 
@@ -71,6 +83,9 @@ show
 sock=${SWAYSOCK:-sway}
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/wallpaper-${sock##*/}.lock"
 flock -n 9 || exit 0
+# Colours for the picture shown at login (only this instance: the sway reload
+# that applying them does runs this script again, which must not loop)
+colorize
 command -v curl >/dev/null && command -v jq >/dev/null || exit 0
 
 # Ask Bing once an hour (wall clock, so a picture that changed during a
@@ -84,7 +99,7 @@ while swaymsg -t get_version >/dev/null 2>&1; do
     if fetch 2>/dev/null; then
       next=$((EPOCHSECONDS + 3600)) fails=0
       now=$(readlink -f "$dir/current")
-      [[ $now != "$shown" ]] && show && shown=$now
+      [[ $now != "$shown" ]] && show && shown=$now && colorize
     elif ((++fails <= 8)); then
       wait=15
     fi

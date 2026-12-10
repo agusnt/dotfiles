@@ -33,6 +33,17 @@ pkg_files() {
   (cd "$1" && find . \( -type f -o -type l \) -not -path './.config/nvim/lua/git/*' -printf '%P\0')
 }
 
+# Pull first, then write the colour files (sway, foot, tmux, mako, wofi, swaylock,
+# Taskwarrior): they are generated from colors/palette.sh and not in git, and
+# mako and swaylock hold nothing else, so they must exist before the packages
+# are listed and stowed
+if ((!delete)); then
+  if ((update)) && [[ -d .git ]]; then
+    git pull --ff-only
+  fi
+  colors/.config/colors/apply.sh generate || { echo "could not generate the colour files" >&2; exit 1; }
+fi
+
 # Every package of the repo: the top-level directories that hold something
 all_pkgs=()
 while IFS= read -r p; do
@@ -62,10 +73,6 @@ stow_args=(--verbose=1)   # target and ignore list come from .stowrc (read from 
 if ((delete)); then
   stow -D "${stow_args[@]}" "${pkgs[@]}"
   exit 0
-fi
-
-if ((update)) && [[ -d .git ]]; then
-  git pull --ff-only
 fi
 
 # Stow package by package. With -f, whatever is in the way (the target exists

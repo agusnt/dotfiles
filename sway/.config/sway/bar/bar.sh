@@ -47,22 +47,18 @@ else
   click_fd=0
 fi
 
-# Shared colour palette; if the colors/ repo is not next to this one, fall back
-# to the generated colors.conf ("set $c_NAME #hex" -> C_NAME=hex)
-if [[ -r $dir/../../colors/palette.sh ]]; then
-  . "$dir/../../colors/palette.sh"
-else
-  while read -r _s _n _v; do
-    [[ $_s == set && $_n == '$c_'* ]] && printf -v "C_${_n#\$c_}" '%s' "${_v#\#}"
-  done <"$dir/../colors.conf"
-  unset _s _n _v
-fi
-RED="#$C_red_b"
+# Shared colour palette, from the generated colors.conf ("set $c_NAME #hex" ->
+# C_NAME=hex; see ~/.config/colors/apply.sh)
+while read -r _s _n _v; do
+  [[ $_s == set && $_n == '$c_'* ]] && printf -v "C_${_n#\$c_}" '%s' "${_v#\#}"
+done <"$dir/../colors.conf"
+unset _s _n _v
+RED="#$C_error"
 GRN="#$C_green_b"
-BLU="#$C_blue_b"
+BLU="#$C_primary"
 YEL="#$C_yellow_b"
-DIM="#$C_bg4"
-WHT="#$C_fg_b"
+DIM="#$C_outline"
+WHT="#$C_on_surface"
 
 . "$dir/../lib/settings.sh" # thresholds, BACKUP_STAMP, BACKUP_WARN_H (CITY is only used by dashboard.sh)
 . "$dir/icons.sh"

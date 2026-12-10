@@ -53,11 +53,23 @@ Before deleting a package from the repo, uninstall it (`./install.sh -D <package
 | `zathura`                                            | PDF viewer                                                              |
 | `thunar` `gtk`                                       | file manager, GTK theme settings                                        |
 | `xdg-desktop-portal` `wireplumber` `wiremix`         | portals and audio                                                       |
-| `colors`                                             | shared palette and the script that applies it                           |
+| `colors`                                             | Material 3 palette (from the wallpaper), templates and `apply.sh`, see below |
+
+## Colours
+
+One palette for everything, in `colors/.config/colors/palette.sh`: the Material Design 3 colour roles (`surface*`, `on_surface`, `outline*`, `primary`, `secondary`, `tertiary`, `error`, each with its `on_` and `_container` variants) plus static ANSI colours for the terminal. `wallpaper.sh` passes every new picture of the day to `apply.sh image`, which takes the roles from it with matugen (stored in `~/.local/state/colors/`), regenerates the files and reloads sway, the bar, mako and tmux. Terminals opened before keep their colours.
+
+```sh
+~/.config/colors/apply.sh                  # regenerate the files from the current palette
+~/.config/colors/apply.sh image PIC [-f]   # roles from a picture (-f: even if it is the current one)
+~/.config/colors/apply.sh reset            # back to the default roles (M3 baseline)
+```
+
+The generated files are not in git (`install.sh` writes them): `sway/colors.conf`, `foot/colors.ini`, `tmux/colors.conf`, `task/colors.theme` and the whole mako, wofi and swaylock configs, which cannot include another file: edit their templates in `colors/.config/colors/templates/` (`{{role}}` is the hex value without `#`).
 
 ## After cloning
 
 - Create `~/.zshrc.local` with the secrets.
 - The wallpaper (and lock screen) is Bing's picture of the day, fetched by `sway/scripts/wallpaper.sh` into `~/.cache/wallpaper` (needs `curl` and `jq`; `current.txt` there says what it shows). Until the first download the background is a plain colour.
-- Not packaged in Debian, install by hand: the Lilex Nerd Font Mono font, the Colloid-Dark icon theme and `wofi-pass` (password menu, `$mod+p`).
+- Not packaged in Debian, install by hand: the Lilex Nerd Font Mono font, the Colloid-Dark icon theme, `wofi-pass` (password menu, `$mod+p`) and `matugen` >= 4 (`cargo install matugen`; without it the colours stay at the defaults).
 - `sway/.config/sway/bar/install.sh` installs the packages the bar and the dashboard need.

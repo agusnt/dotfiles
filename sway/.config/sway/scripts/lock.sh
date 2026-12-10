@@ -11,7 +11,7 @@ bg=${LOCK_BG:-${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper/current}
 if [ -r "$bg" ]; then
   img=(-i "$bg")
 else
-  img=(-c 282828)
+  img=() # plain colour from ~/.config/swaylock/config
 fi
 
 swaylock -f "${img[@]}"

@@ -23,11 +23,11 @@ import i3ipc
 
 COLORS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            '..', 'colors.conf')
-DEFAULT = 'c_yellow'
-TABBED_COLOR = 'c_blue_b'
-STACKED_COLOR = 'c_orange_b'
-INDICATOR = 'c_aqua_b'
-TEXT = 'c_bg'
+DEFAULT = 'c_primary'
+TABBED_COLOR = 'c_secondary'
+STACKED_COLOR = 'c_tertiary'
+INDICATOR = 'c_primary_container'
+TEXT = 'c_on_primary'
 
 
 def load_palette():
