@@ -27,6 +27,12 @@
 @define-color dialog_fg_color #{{on_surface}};
 @define-color popover_bg_color #{{surface_container_high}};
 @define-color popover_fg_color #{{on_surface}};
+/* Selections (GTK3 names, used by adw-gtk3 for selected rows and for the label
+   box of a selected icon in Thunar): the secondary container with its own text
+   colour, as gtk.css paints the selected item, so the label stays readable
+   instead of light text on the yellow accent */
+@define-color theme_selected_bg_color #{{secondary_container}};
+@define-color theme_selected_fg_color #{{on_secondary_container}};
 /* Plain names for hand-written rules (gtk.css) */
 @define-color m3_surface_container_high #{{surface_container_high}};
 @define-color m3_surface_container_highest #{{surface_container_highest}};
