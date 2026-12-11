@@ -57,6 +57,7 @@ RED="#$C_error"
 GRN="#$C_green_b"
 YEL="#$C_yellow_b"
 DIM="#$C_outline"
+ICON_FG="#$C_on_surface_variant" # icons of the blocks (core.sh: add)
 # Groups without a background (no chips): text in the bar's statusline colour,
 # and colour only for what needs attention (RED, YEL, GRN, DIM above). Give a
 # group "BACKGROUND FOREGROUND" here to turn it back into a chip (see core.sh).
@@ -145,7 +146,8 @@ for ((t = 0; ; t++)); do
     mod_ram
     mod_temp
   fi
-  printf -v date '%(%a %d/%m %H:%M)T' -1
+  printf -v date '%(%a %d/%m)T' -1
+  printf -v clock '%(%H:%M)T' -1
   wg=""
   [[ -n $WG_IFACE ]] && { [[ -e /sys/class/net/$WG_IFACE ]] && wg=$ICON_VPN_UP || wg=$ICON_VPN_DOWN; }
 
@@ -193,7 +195,7 @@ for ((t = 0; ; t++)); do
   fi
 
   blocks=""
-  # Groups by function, separated by a bar. Alerts come first: they are empty while
+  # Groups by function, set apart by a separator (GROUP_GAP). Alerts come first: they are empty while
   # all is well and would otherwise shift the other blocks when they appear.
   group "${CHIP_ALERTS[@]}" # alerts
   add log "$log_s" "$RED"
@@ -218,7 +220,7 @@ for ((t = 0; ; t++)); do
   add bt "$bt"
   group "${CHIP_POWER[@]}" # power
   add gov "$gov"
-  add battery "$battery" "" "$battery_ic"
+  TIGHT=4 add battery "$battery" "" "$battery_ic" # next to the power profile leaf
   group "${CHIP_SESSION[@]}" # session
   add others "$others"
   add layout "$layout"
@@ -226,6 +228,7 @@ for ((t = 0; ; t++)); do
   add dnd "$dnd"
   group "${CHIP_CLOCK[@]}" # clock
   add date "$date"
+  WEIGHT=bold add time "$clock" # the time stands out from the date
   chip_end
 
   # Only redraw swaybar when something changed

@@ -75,5 +75,5 @@ The generated files are not in git (`install.sh` writes them): `sway/colors.conf
 - Create `~/.zshrc.local` with the secrets.
 - The wallpaper (and lock screen) is Bing's picture of the day, fetched by `sway/scripts/wallpaper.sh` into `~/.cache/wallpaper` (needs `curl` and `jq`; `current.txt` there says what it shows). Until the first download the background is a plain colour.
 - From Debian: `fonts-roboto` (interface font).
-- Not packaged in Debian, install by hand: the Lilex Nerd Font Mono font, the Colloid-Dark icon theme, the adw-gtk3 GTK theme (GTK apps follow the palette with it) and `wofi-pass` (password menu, `$mod+p`).
+- Not packaged in Debian, install by hand: the Lilex Nerd Font (its Mono and Propo variants: text and bar icons), the Colloid-Dark icon theme, the adw-gtk3 GTK theme (GTK apps follow the palette with it) and `wofi-pass` (password menu, `$mod+p`).
 - `sway/.config/sway/bar/install.sh` installs the packages the bar and the dashboard need.

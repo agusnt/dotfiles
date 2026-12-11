@@ -16,4 +16,4 @@ sudo=""
 $sudo apt-get update
 $sudo apt-get install -y "${pkgs[@]}"
 
-echo "Lilex Nerd Font Mono (not packaged in Debian): install it manually from https://www.nerdfonts.com/font-downloads" >&2
+echo "Lilex Nerd Font, Mono and Propo variants (not packaged in Debian): install it manually from https://www.nerdfonts.com/font-downloads" >&2

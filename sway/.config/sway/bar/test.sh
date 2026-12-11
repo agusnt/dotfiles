@@ -61,6 +61,40 @@ done
   check "chips: one space per block, a gap between" "$r" "[[\"a\",\" x\",\"#111111\",0],[\"b\",\" y\",\"#111111\",0],[\"pad\",\" \",\"#111111\",$CHIP_GAP],[\"c\",\" z\",\"#444444\",0],[\"pad\",\" \",\"#444444\",$CHIP_GAP]]"
   blocks="" group_start=0 group_bg="" group_fg="" chip_open=0
 
+  # Groups without chips: swaybar's separator after the last block of a group; icons in ICON_FG unless the block has an alert colour
+  ICON_FG="#888888"
+  group
+  add a "$ICON_ETH x"
+  add b "y"
+  group
+  add c "$ICON_BT z" "#ff0000"
+  r=$(jq -c '[.[] | [.name, .separator, .separator_block_width]]' <<<"[$blocks]" 2>&1)
+  check "groups: a separator after the group, no extra block" "$r" "[[\"a\",false,0],[\"b\",true,$GROUP_GAP],[\"c\",false,0]]"
+  [[ $blocks == *"foreground='#888888'>$ICON_ETH<"* && $blocks == *"foreground='#ff0000'>$ICON_BT<"* ]] && r=ok || r=$blocks
+  check "groups: icons dimmed, alert colour on the whole block" "$r" ok
+  blocks="" group_start=0
+  # Percentages keep their width at 100%; WEIGHT sets the weight of a block
+  add v "$ICON_ETH 7%"
+  r=$(jq -r '.min_width, .align' <<<"$blocks" 2>&1)
+  check "add: width of a percentage at 100%" "$r" " <span font='$ICON_FONT' rise='$ICON_RISE' foreground='#888888'>$ICON_ETH</span> 100%
+null"
+  blocks=""
+  add v "x 100%"
+  check "add: no min_width at 100%" "$(jq -r '.min_width' <<<"$blocks")" null
+  blocks=""
+  WEIGHT=bold add t "12:00"
+  check "add: WEIGHT" "$(jq -r '.full_text' <<<"$blocks")" " <span weight='bold'>12:00</span>"
+  # TIGHT joins a block to the previous one of its group, not across groups
+  blocks="" group_start=0
+  group
+  add a "x"
+  TIGHT=4 add b "y"
+  group
+  TIGHT=4 add c "z"
+  r=$(jq -c '[.[] | [.name, .full_text, .separator_block_width]]' <<<"[$blocks]" 2>&1)
+  check "add: TIGHT" "$r" "[[\"a\",\" x\",4],[\"b\",\"y\",$GROUP_GAP],[\"c\",\" z\",0]]"
+  blocks="" group_start=0 ICON_FG=""
+
   # readable(): contrast of text on chips
   contrast() { awk -v a="${1#\#}" -v b="${2#\#}" 'function h(s,i){return index("0123456789abcdef",substr(s,i,1))-1} function y(s,i){return h(s,i)*16+h(s,i+1)} function l(c){c/=255; return c<=0.04045?c/12.92:((c+0.055)/1.055)^2.4} function L(s){return 0.2126*l(y(s,1))+0.7152*l(y(s,3))+0.0722*l(y(s,5))} BEGIN{x=L(a);z=L(b); r=x>z?(x+0.05)/(z+0.05):(z+0.05)/(x+0.05); print (r>=4.5)?"ok":r}'; }
   readable "#282828" "#d8a657"

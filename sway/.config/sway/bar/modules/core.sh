@@ -14,10 +14,17 @@ drain() {
   done
 }
 
-# Spacing: between groups a gap of CHIP_GAP px (bar background, no text); inside
-# a chip one space before each block and one at the end of the chip
+# Spacing: between chips a gap of CHIP_GAP px (bar background, no text); inside
+# a chip one space before each block and one at the end of the chip. Groups
+# that are not chips end in a swaybar separator: GROUP_GAP px with the
+# separator_symbol (50-bar.conf) centred in it, in the bar's separator colour.
 CHIP_GAP=4
-SEP=' │' # between groups that are not chips (the next block brings its own leading space)
+GROUP_GAP=24
+
+# Icons outside chips: ICON_FG (bar.sh: the dimmed text colour), so the values
+# read first and the icons work as labels. A block in an alert colour takes it
+# for its icon too.
+ICON_FG=${ICON_FG:-}
 
 # Text needs at least this contrast with its background (WCAG ratio; 4.5 = AA
 # for normal text). See readable.
@@ -57,7 +64,7 @@ readable() {
 # Start a new group: group [BACKGROUND FOREGROUND]. With colours the group is a
 # chip: every block of it on BACKGROUND, text and icons in FOREGROUND, a space
 # at its end and a CHIP_GAP px gap after it (see bar.sh: a different colour per
-# group). Without them: the bar's own colours, after a SEP block. chip_end
+# group). Without them: the bar's own colours, after a separator. chip_end
 # closes the last chip of a frame.
 group_start=0
 group_bg=""
@@ -117,9 +124,14 @@ icon_span() {
 }
 
 # Append a block: add NAME TEXT [BLOCK_COLOR] [ICON_COLOR]
-# The icons take ICON_COLOR, else BLOCK_COLOR, else the group's foreground.
-# BLOCK_COLOR (yellow, red) is only for a measurement that needs attention: it
-# replaces the group's foreground for the whole block.
+# The icons take ICON_COLOR, else BLOCK_COLOR, else the group's foreground
+# (chips) or ICON_FG. BLOCK_COLOR (yellow, red) is only for a measurement that
+# needs attention: it replaces the group's foreground for the whole block.
+# WEIGHT=bold before the call sets the weight of the whole block. TIGHT=PX
+# joins the block to the previous one of its group: a gap of PX px instead of
+# the leading space. A block with a percentage keeps the width it has at 100%
+# (the extra room after its text, so the icon stays next to what comes before)
+# and the bar does not shift when a value gains or loses a digit.
 blocks=""
 add() {
   [[ -n $2 ]] || return
@@ -128,25 +140,37 @@ add() {
   t=${t//</&lt;}
   t=${t//>/&gt;}
   # Colours of the text and the icons, readable on the chip whatever they are
-  local fg=${3:-$group_fg} ic=${4:-${3:-$group_fg}}
+  local fg=${3:-$group_fg} ic=${4:-${3:-${group_fg:-$ICON_FG}}}
   if [[ -n $group_bg ]]; then
     readable "$fg" "$group_bg"; fg=$REPLY
     readable "$ic" "$group_bg"; ic=$REPLY
   fi
   icons "$t" "$ic"
   t=$REPLY
+  [[ -n ${WEIGHT:-} ]] && t="<span weight='$WEIGHT'>$t</span>"
   t=${t//\\/\\\\}
   t=${t//\"/\\\"}
+  # Width at 100%: the same text with the first percentage set to 100
+  local mw=""
+  [[ $t =~ (^|[^0-9])([0-9]{1,2})% ]] && mw=${t/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}100%"}
   if ((group_start)); then
     if [[ -n $group_bg ]]; then
       chip_open=1
     elif [[ -n $blocks ]]; then
-      blocks+=',{"name":"sep","full_text":"'"$SEP"'","separator":false,"separator_block_width":0,"color":"'$DIM'"}'
+      # The separator goes after the last block of the previous group
+      local sep='"separator":false,"separator_block_width":0'
+      blocks=${blocks%"$sep"*}'"separator":true,"separator_block_width":'$GROUP_GAP${blocks##*"$sep"}
     fi
   fi
+  local lead=" "
+  if [[ -n ${TIGHT:-} ]] && ((!group_start)) && [[ -n $blocks ]]; then
+    blocks=${blocks%'"separator_block_width":0'*}'"separator_block_width":'$TIGHT${blocks##*'"separator_block_width":0'}
+    lead=""
+  fi
   group_start=0
-  blocks+=${blocks:+,}'{"name":"'$1'","full_text":" '$t'","markup":"pango","separator":false,"separator_block_width":0'
+  blocks+=${blocks:+,}'{"name":"'$1'","full_text":"'$lead$t'","markup":"pango","separator":false,"separator_block_width":0'
   [[ -n $fg ]] && blocks+=',"color":"'$fg'"'
+  [[ -n $mw ]] && blocks+=',"min_width":"'$lead$mw'"'
   ((chip_open)) && blocks+=',"background":"'$group_bg'"'
   blocks+='}'
 }

@@ -2,17 +2,19 @@
 # Nerd Font icons used by the bar (sourced by ../bar.sh before the modules): all
 # from Material Design Icons (the nf-md-* range, U+F0001-U+F1AFF)
 
-# Every icon is drawn in this font and size, whatever font the text uses, so
-# they all look the same size (core.sh: icons). Nerd Font *Mono* icons fit one
-# cell, hence a size above the text (14, 50-bar.conf); rise (in 1/1024 pt)
-# re-centres them.
-ICON_FONT="Lilex Nerd Font Mono 16"
-ICON_RISE=-1024
-# The same, for icons that fill their whole cell (listed in ICON_SMALL, after
-# the definitions below) and would otherwise look bigger than the rest. A
-# rise of 512 per point above the text size (14) keeps them centred.
-ICON_FONT_SMALL="Lilex Nerd Font Mono 14"
-ICON_RISE_SMALL=0
+# Every icon is drawn in this font and size, whatever font the text uses
+# (core.sh: icons). Propo, not Mono: the Mono variant scales every icon on its
+# own until it fills one narrow cell, so tall icons (battery, speaker) came out
+# big and wide ones (wifi, tabs) small. Propo keeps the Material Design grid,
+# so they all share one scale. A point below the text (14, 50-bar.conf) brings
+# them to about the height of the text; rise (in 1/1024 pt, 512 per point of
+# difference from the text size) keeps them centred on it.
+ICON_FONT="Lilex Nerd Font Propo 13"
+ICON_RISE=512
+# The same, for an icon that is drawn larger than the rest of the grid (listed
+# in ICON_SMALL, after the definitions below)
+ICON_FONT_SMALL="Lilex Nerd Font Propo 12"
+ICON_RISE_SMALL=1024
 
 # Incremental icons: pie slices for usage, thermometer for temperature
 ICON_SLICE=(󰪞 󰪟 󰪠 󰪡 󰪢 󰪣 󰪤 󰪥)
@@ -56,11 +58,11 @@ ICON_BRIGHT=(󰃞 󰃟 󰃠)
 ICON_DND="󰂛" # notifications silenced
 ICON_CAM="󰄀" # camera in use
 
-ICON_FULLSCREEN="󰊓" # focused window is fullscreen
+ICON_FULLSCREEN="󱀅" # focused window is fullscreen (overscan; md-fullscreen is drawn small)
 ICON_LAYOUT_TABS="󰓩"
 ICON_LAYOUT_STACK="󰌨"
-ICON_LAYOUT_SPLITH="󰯌" # next window goes to the right
-ICON_LAYOUT_SPLITV="󰯋" # next window goes below
+ICON_LAYOUT_SPLITH="󱂫" # next window goes to the right (dock_right)
+ICON_LAYOUT_SPLITV="󱂩" # next window goes below (dock_bottom)
 
 # Misc
 ICON_LOG="󰃤" # new errors in bar.log
