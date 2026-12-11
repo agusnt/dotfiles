@@ -154,14 +154,14 @@ scroll() {
 }
 
 draw() {
-  local i end hdr="" hlen=0 help pad rev=$'\e[7m' view=$((rows - 4))
+  local i end hdr="" hlen=0 help pad view=$((rows - 4))
   ((view < 1)) && view=1
   clamp
   end=$((offset + view))
   ((end > ${#body[@]})) && end=${#body[@]}
   for i in "${!TABS[@]}"; do
     if ((i == tab)); then
-      hdr+="$rev$B $((i + 1)) ${LABELS[i]} $R "
+      hdr+="$TAB $((i + 1)) ${LABELS[i]} $R "
     else
       hdr+="$DIMC $((i + 1)) ${LABELS[i]} $R "
     fi

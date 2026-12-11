@@ -1,23 +1,18 @@
 #!/usr/bin/env bash
-# Generate every colour file from the palette (palette.sh: Material Design 3
-# roles, from the wallpaper when matugen has run, plus the terminal's ANSI
-# colours).
-# Usage: apply.sh [generate | image FILE [-f] | reset | reload]
+# Generate every colour file from the palette (palette.sh: gruvbox-material
+# under the Material Design 3 role names, plus the terminal's ANSI colours).
+# Usage: apply.sh [generate | apply | reload]
 #   generate      (default) write sway/colors.conf, foot/colors.ini,
-#                 tmux/colors.conf, the Taskwarrior theme and, from templates/,
-#                 the mako, wofi and swaylock configs
-#   image FILE    take the M3 roles from the picture FILE with matugen (skipped
-#                 when FILE is the picture they already come from, unless -f),
-#                 then generate and reload
-#   reset         forget the wallpaper's roles (back to the defaults in
-#                 palette.sh), then generate and reload
+#                 tmux/colors.conf, the Taskwarrior theme, the zsh palette and,
+#                 from templates/, the GTK colours and the mako, wofi and
+#                 swaylock configs
+#   apply         generate, then reload
 #   reload        make the running sway, swaybar, mako and tmux pick the files up
 # The generated files are not in git: install.sh runs `apply.sh generate`.
 
 set -eu
 dir=$(dirname "$(readlink -f "$0")")
 repo=$(dirname "$(dirname "$(dirname "$dir")")") # dir is <repo>/colors/.config/colors
-state=${XDG_STATE_HOME:-$HOME/.local/state}/colors # must match the end of palette.sh
 
 # pkgfile PKG/FILE: path of FILE inside the stow package PKG (PKG/.config/PKG/FILE)
 pkgfile() {
@@ -180,6 +175,57 @@ EOF
   } >"$out"
 }
 
+# readable FG BG (hex without '#'): FG moved towards black or white just enough
+# to reach MIN_CONTRAST (WCAG ratio) against BG; FG itself when it already does.
+# Same rule as the bar (sway/bar/modules/core.sh: readable). Result in REPLY.
+MIN_CONTRAST=4.5
+readable() {
+  REPLY=$(awk -v fg="$1" -v bg="$2" -v min="$MIN_CONTRAST" '
+    function hex(s, i) { return index("0123456789abcdef", substr(tolower(s), i, 1)) - 1 }
+    function byte(s, i) { return hex(s, i) * 16 + hex(s, i + 1) }
+    function lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4 }
+    function lum(r, g, b) { return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) }
+    function ratio(a, b) { return a > b ? (a + 0.05) / (b + 0.05) : (b + 0.05) / (a + 0.05) }
+    BEGIN {
+      r = byte(fg, 1); g = byte(fg, 3); b = byte(fg, 5)
+      lb = lum(byte(bg, 1), byte(bg, 3), byte(bg, 5))
+      to = ratio(0, lb) > ratio(1, lb) ? 0 : 255
+      for (s = 0; s <= 40; s++) {
+        k = s / 40
+        nr = int(r + (to - r) * k + 0.5); ng = int(g + (to - g) * k + 0.5); nb = int(b + (to - b) * k + 0.5)
+        if (ratio(lum(nr, ng, nb), lb) >= min) break
+      }
+      printf "%02x%02x%02x", nr, ng, nb
+    }')
+}
+
+# generate_zsh: the palette as the zsh array C (role -> '#hex'), sourced by
+# ~/.zshrc before the prompt. Besides the roles: t_<role>, that role as text on
+# the terminal background (surface), and chip_<bg>, the text on a chip of
+# background <bg>; both made readable (MIN_CONTRAST).
+generate_zsh() {
+  local n v pair
+  {
+    header
+    echo 'typeset -gA C'
+    echo 'C=('
+    for n in "${names[@]}"; do printf "  %s '#%s'\n" "${n#C_}" "${!n}"; done
+    for n in primary secondary tertiary error outline on_surface on_surface_variant \
+      red_b green_b yellow_b blue_b purple_b aqua_b orange_b; do
+      v=C_$n; readable "${!v}" "$C_surface"
+      printf "  t_%s '#%s'\n" "$n" "$REPLY"
+    done
+    for pair in primary_fixed:on_primary_fixed primary_fixed_dim:on_primary_fixed \
+      secondary_fixed:on_secondary_fixed secondary_fixed_dim:on_secondary_fixed \
+      tertiary_fixed:on_tertiary_fixed tertiary_fixed_dim:on_tertiary_fixed error:on_error; do
+      n=C_${pair%%:*} v=C_${pair#*:}
+      readable "${!v}" "${!n}"
+      printf "  chip_%s '#%s'\n" "${pair%%:*}" "$REPLY"
+    done
+    echo ')'
+  } >"$repo/zsh/.config/zsh/05-colors.zsh"
+}
+
 # render TEMPLATE OUT: copy templates/TEMPLATE to OUT with every {{name}} replaced
 # by the hex value of C_name (no '#'). An unknown name is an error.
 render() {
@@ -197,45 +243,12 @@ generate() {
   generate_tmux
   generate_foot
   generate_task
+  generate_zsh
+  render gtk.css "$repo/gtk/.config/gtk-3.0/colors.css"
+  render gtk.css "$repo/gtk/.config/gtk-4.0/colors.css"
   render mako.config "$(pkgfile mako/config)"
   render wofi.css "$(pkgfile wofi/style.css)"
   render swaylock.config "$(pkgfile swaylock/config)"
-}
-
-# image FILE [-f]: M3 roles from the picture with matugen, into $state/palette.sh.
-# matugen fills templates/palette.matugen in a temporary directory; the result is
-# only kept if every line is a comment or a plain C_name=hex, since palette.sh
-# sources it. Returns 2 when FILE is the picture the roles already come from.
-image() {
-  local img force=0 tmp out bad
-  img=$(readlink -f "${1:?usage: apply.sh image FILE [-f]}")
-  [[ ${2:-} == -f ]] && force=1
-  [[ -r $img ]] || { echo "cannot read $1" >&2; return 1; }
-  command -v matugen >/dev/null || { echo "matugen is not installed" >&2; return 1; }
-  if ((!force)) && [[ -r $state/palette.sh && $(cat "$state/source" 2>/dev/null) == "$img" ]]; then
-    return 2
-  fi
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"; trap - RETURN' RETURN
-  out=$tmp/palette.sh
-  # Paths in single quotes: TOML literal strings (no escapes)
-  cat >"$tmp/config.toml" <<EOF
-[config]
-
-[templates.palette]
-input_path = '$dir/templates/palette.matugen'
-output_path = '$out'
-EOF
-  # Dark scheme, default M3 scheme type; --source-color-index 0 takes the main
-  # colour of the picture instead of asking which one (matugen >= 4)
-  matugen -c "$tmp/config.toml" image "$img" -m dark -t scheme-tonal-spot \
-    --source-color-index 0 >/dev/null || { echo "matugen failed on $img" >&2; return 1; }
-  [[ -s $out ]] || { echo "matugen wrote no palette" >&2; return 1; }
-  bad=$(grep -vnE '^(#.*|C_[a-z_]+=[0-9a-fA-F]{6})$' "$out") || true
-  [[ -z $bad ]] || { printf 'unexpected matugen output, palette not changed:\n%s\n' "$bad" >&2; return 1; }
-  mkdir -p "$state"
-  mv -f "$out" "$state/palette.sh"
-  printf '%s\n' "$img" >"$state/source"
 }
 
 # reload: running programs that can re-read their colours. A sway reload also
@@ -253,17 +266,7 @@ reload() {
 
 case ${1:-generate} in
 generate) generate ;;
-image)
-  shift
-  rc=0
-  image "$@" || rc=$?
-  case $rc in
-  0) generate; reload ;;
-  2) ;; # same picture: nothing to do
-  *) exit "$rc" ;;
-  esac
-  ;;
-reset) rm -f "$state/palette.sh" "$state/source"; generate; reload ;;
+apply) generate; reload ;;
 reload) reload ;;
-*) sed -n '5,14p' "$0" | sed 's/^# \?//' >&2; exit 1 ;;
+*) sed -n '5,11p' "$0" | sed 's/^# \?//' >&2; exit 1 ;;
 esac

@@ -1,0 +1,5 @@
+# USB keyboards never autosuspend: a suspended keyboard drops or delays the
+# first keys pressed after a pause. Any device with a HID boot-keyboard
+# interface (class 03, subclass 01, protocol 01) gets power/control=on, whatever
+# port, hub or dock it is plugged into. Installed into /etc by `install.sh -s`.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="03", ATTR{bInterfaceSubClass}=="01", ATTR{bInterfaceProtocol}=="01", RUN+="/bin/sh -c 'echo on > /sys%p/../power/control'"

@@ -16,6 +16,7 @@ git clone <repo> ~/dotfiles && cd ~/dotfiles
 ./install.sh -D foot    # uninstall
 ./install.sh -f         # overwrite existing files (backed up to ~/.dotfiles-backup/<date>)
 ./install.sh -u         # git pull + re-stow (picks up added/removed files)
+./install.sh -s         # system files in .etc/ -> /etc (sudo): udev rules, e.g. USB keyboards never autosuspend
 ```
 
 Each package is stowed on its own (`stow -R -t ~ <package>`), so a conflict in one does not block the others; the script ends with the list of packages that failed. Without `-f`, a package fails if a real file already exists at the target. Edits to existing files apply immediately (they are symlinks); `-u` is for new or deleted files.
@@ -53,23 +54,26 @@ Before deleting a package from the repo, uninstall it (`./install.sh -D <package
 | `zathura`                                            | PDF viewer                                                              |
 | `thunar` `gtk`                                       | file manager, GTK theme settings                                        |
 | `xdg-desktop-portal` `wireplumber` `wiremix`         | portals and audio                                                       |
-| `colors`                                             | Material 3 palette (from the wallpaper), templates and `apply.sh`, see below |
+| `colors`                                             | gruvbox-material palette, templates and `apply.sh`, see below          |
+| `usb`                                                | `usb-allow`: USB device tree, allow blocked devices once or always (`usbcore.authorized_default=2`); `usb-allow -h` |
 
 ## Colours
 
-One palette for everything, in `colors/.config/colors/palette.sh`: the Material Design 3 colour roles (`surface*`, `on_surface`, `outline*`, `primary`, `secondary`, `tertiary`, `error`, each with its `on_` and `_container` variants) plus static ANSI colours for the terminal. `wallpaper.sh` passes every new picture of the day to `apply.sh image`, which takes the roles from it with matugen (stored in `~/.local/state/colors/`), regenerates the files and reloads sway, the bar, mako and tmux. Terminals opened before keep their colours.
+One palette for everything, in `colors/.config/colors/palette.sh`: [gruvbox-material](https://github.com/sainnhe/gruvbox-material) (dark, medium background, "material" foreground) under the names of the Material Design 3 colour roles (`surface*`, `on_surface`, `outline*`, `primary` = yellow, `secondary` = blue, `tertiary` = purple, `error` = red, each with its `on_` and `_container` variants, plus `inverse_surface`) and the ANSI colours of the terminal. nvim uses the gruvbox-material plugin itself (and its lualine theme).
+
+The roles are used as Material does: one strong accent (`primary`: focused window, tmux prefix), selections and active items in containers (`secondary_container`: active tab, menus), elevation by surface tone instead of outlines (mako, wofi), `inverse_surface` for transient messages. zsh uses it too (`zsh/.config/zsh/05-colors.zsh`, generated): the prompt as chips, syntax highlighting, autosuggestions, eza and fzf; an open shell picks up a new palette at its next prompt. Text colours in zsh are checked against their background and adjusted to at least 4.5:1 (WCAG AA).
 
 ```sh
-~/.config/colors/apply.sh                  # regenerate the files from the current palette
-~/.config/colors/apply.sh image PIC [-f]   # roles from a picture (-f: even if it is the current one)
-~/.config/colors/apply.sh reset            # back to the default roles (M3 baseline)
+~/.config/colors/apply.sh          # regenerate the files from palette.sh
+~/.config/colors/apply.sh apply    # regenerate and reload sway, the bar, mako and tmux
 ```
 
-The generated files are not in git (`install.sh` writes them): `sway/colors.conf`, `foot/colors.ini`, `tmux/colors.conf`, `task/colors.theme` and the whole mako, wofi and swaylock configs, which cannot include another file: edit their templates in `colors/.config/colors/templates/` (`{{role}}` is the hex value without `#`).
+The generated files are not in git (`install.sh` writes them): `sway/colors.conf`, `foot/colors.ini`, `tmux/colors.conf`, `task/colors.theme`, `gtk-*/colors.css` and the whole mako, wofi and swaylock configs, which cannot include another file: edit their templates in `colors/.config/colors/templates/` (`{{role}}` is the hex value without `#`).
 
 ## After cloning
 
 - Create `~/.zshrc.local` with the secrets.
 - The wallpaper (and lock screen) is Bing's picture of the day, fetched by `sway/scripts/wallpaper.sh` into `~/.cache/wallpaper` (needs `curl` and `jq`; `current.txt` there says what it shows). Until the first download the background is a plain colour.
-- Not packaged in Debian, install by hand: the Lilex Nerd Font Mono font, the Colloid-Dark icon theme, `wofi-pass` (password menu, `$mod+p`) and `matugen` >= 4 (`cargo install matugen`; without it the colours stay at the defaults).
+- From Debian: `fonts-roboto` (interface font).
+- Not packaged in Debian, install by hand: the Lilex Nerd Font Mono font, the Colloid-Dark icon theme, the adw-gtk3 GTK theme (GTK apps follow the palette with it) and `wofi-pass` (password menu, `$mod+p`).
 - `sway/.config/sway/bar/install.sh` installs the packages the bar and the dashboard need.

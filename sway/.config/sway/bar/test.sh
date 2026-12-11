@@ -25,7 +25,7 @@ done
 
 # --- Modules (run in a subshell so test state does not leak) -----------------
 (
-  export LC_NUMERIC=C
+  export LC_NUMERIC=C LC_CTYPE=C.UTF-8 # as bar.sh: characters, not bytes
   RED=r GRN=g BLU=b YEL=y DIM=d
   notified=""
   . "$dir/../lib/settings.sh"
@@ -33,20 +33,76 @@ done
   for f in "$dir"/modules/*.sh; do . "$f"; done
   notify() { notified+="$*;"; }
 
-  # add(): escaping and icon colouring
+  # add(): escaping, icons in their own font, chips
   blocks=""
   add t 'a&b "q"' ""
-  check "add escapes & and quotes" "$blocks" '{"name":"t","full_text":" a&amp;b \"q\" ","markup":"pango","separator":false,"separator_block_width":0}'
+  check "add escapes & and quotes" "$blocks" '{"name":"t","full_text":" a&amp;b \"q\"","markup":"pango","separator":false,"separator_block_width":0}'
   blocks=""
   add t "$ICON_ETH x" "" "#f00"
-  [[ $blocks == *"<span foreground='#f00'>$ICON_ETH</span> x"* ]] && r=ok || r=$blocks
-  check "add colours the leading icon" "$r" ok
+  [[ $blocks == *"<span font='$ICON_FONT' rise='$ICON_RISE' foreground='#f00'>$ICON_ETH</span> x"* ]] && r=ok || r=$blocks
+  check "add colours and sizes the icon" "$r" ok
+  blocks=""
+  group "#123456" "#0a0"
+  add t "a $ICON_ETH$ICON_VPN_UP b $ICON_BT" "" ""
+  [[ $blocks == *'"color":"#0a0","background":"#123456"}' ]] && r=ok || r=$blocks
+  check "add: the group's chip colours" "$r" ok
+  [[ $blocks == *"a <span font='$ICON_FONT' rise='$ICON_RISE' foreground='#0a0'>$ICON_ETH$ICON_VPN_UP</span> b <span font='$ICON_FONT' rise='$ICON_RISE' foreground='#0a0'>$ICON_BT</span>"* ]] && r=ok || r=$blocks
+  check "add: every icon in the same font and size" "$r" ok
+  ICON_SMALL=$ICON_VPN_UP icons "$ICON_ETH${ICON_VPN_UP}x"
+  check "icons: ICON_SMALL glyphs in the small icon font" "$REPLY" "<span font='$ICON_FONT' rise='$ICON_RISE'>$ICON_ETH</span><span font='$ICON_FONT_SMALL' rise='$ICON_RISE_SMALL'>$ICON_VPN_UP</span>x"
+  blocks="" group_start=0 group_bg="" group_fg="" chip_open=0
+  group "#111111" "#222222"
+  add a "x"
+  add b "y"
+  group "#444444" "#555555"
+  add c "z"
+  chip_end
+  r=$(jq -c '[.[] | [.name, .full_text, .background, .separator_block_width]]' <<<"[$blocks]" 2>&1)
+  check "chips: one space per block, a gap between" "$r" "[[\"a\",\" x\",\"#111111\",0],[\"b\",\" y\",\"#111111\",0],[\"pad\",\" \",\"#111111\",$CHIP_GAP],[\"c\",\" z\",\"#444444\",0],[\"pad\",\" \",\"#444444\",$CHIP_GAP]]"
+  blocks="" group_start=0 group_bg="" group_fg="" chip_open=0
+
+  # readable(): contrast of text on chips
+  contrast() { awk -v a="${1#\#}" -v b="${2#\#}" 'function h(s,i){return index("0123456789abcdef",substr(s,i,1))-1} function y(s,i){return h(s,i)*16+h(s,i+1)} function l(c){c/=255; return c<=0.04045?c/12.92:((c+0.055)/1.055)^2.4} function L(s){return 0.2126*l(y(s,1))+0.7152*l(y(s,3))+0.0722*l(y(s,5))} BEGIN{x=L(a);z=L(b); r=x>z?(x+0.05)/(z+0.05):(z+0.05)/(x+0.05); print (r>=4.5)?"ok":r}'; }
+  readable "#282828" "#d8a657"
+  check "readable keeps a readable pair" "$REPLY" "#282828"
+  for p in "#d8a657 #e78a4e" "#ea6962 #ea6962" "#ea6962 #7daea3" "#d8a657 #a9b665" "#282828 #282828"; do
+    readable $p
+    check "readable $p" "$(contrast "$REPLY" "${p#* }")" ok
+  done
 
   # level()
   level 0 a b c
   check "level 0" "$REPLY" a
   level 100 a b c
   check "level 100" "$REPLY" c
+
+  # mod_vol: icon by output device (wpctl and pactl as functions)
+  declare -A have=([pactl]=1)
+  sink_info="" sink_port=""
+  wpctl() { case "$1" in get-volume) echo "Volume: 0.50 $muted_flag" ;; inspect) echo "$sink_info" ;; esac; }
+  pactl() {
+    case "$1" in
+    get-default-sink) echo out1 ;;
+    list) printf 'Sink #1\n\tName: out0\n\tActive Port: analog-output-headphones\nSink #2\n\tName: out1\n\tActive Port: %s\n' "$sink_port" ;;
+    esac
+  }
+  muted_flag="" sink_port=analog-output-speaker
+  mod_vol
+  check "vol: speakers" "${vol%% *}" "$ICON_VOL_SPEAKER"
+  sink_port=analog-output-headphones
+  mod_vol
+  check "vol: headphones (active port)" "${vol%% *}" "$ICON_VOL_HEADPHONES"
+  muted_flag="[MUTED]"
+  mod_vol
+  check "vol: headphones muted" "${vol%% *}" "$ICON_VOL_HEADPHONES_MUTE"
+  muted_flag="" sink_port="" sink_info='api.bluez5.address = "x" device.form-factor = "headset"'
+  mod_vol
+  check "vol: Bluetooth headphones" "${vol%% *}" "$ICON_VOL_HEADPHONES"
+  sink_info='api.bluez5.address = "x" device.form-factor = "speaker"'
+  mod_vol
+  check "vol: Bluetooth speaker" "${vol%% *}" "$ICON_VOL_SPEAKER"
+  unset -f wpctl pactl
+  unset have
 
   # heat / heat_low
   heat 95
@@ -83,7 +139,11 @@ done
   check "battery time left" "$battery_info" "Discharging, 50%, 2h00m left"
   echo "Not charging" >"$d/status"
   mod_battery
-  check "battery plug icon" "${battery%% *}" "$ICON_BAT_PLUG"
+  check "battery plugged icon (level + bolt)" "${battery%% *}" "${ICON_BAT_CHARGING[5]}"
+  echo Discharging >"$d/status"
+  mod_battery
+  check "battery unplugged icon" "${battery%% *}" "${ICON_BAT[5]}"
+  echo "Not charging" >"$d/status"
   echo 99 >"$d/capacity"
   echo Charging >"$d/status"
   mod_battery
@@ -161,6 +221,7 @@ check "smoke: exit status" "$?" 0
 check "smoke: valid JSON" "$(sed 's/,$//' <<<"$out" | jq -e 'length > 0' 2>&1)" true
 check "smoke: wifi block" "$([[ $out == *'"name":"wifi"'*Home* ]] && echo yes)" yes
 check "smoke: volume block" "$([[ $out == *'"name":"vol"'*40%* ]] && echo yes)" yes
+check "smoke: one space between icon and percentage" "$([[ $out == *'</span> 40%'* ]] && echo yes)" yes
 check "smoke: keyboard block" "$([[ $out == *'"name":"kbd"'* ]] && echo yes)" yes
 check "smoke: no errors logged" "$(<"$tmp/bar.log")" ""
 

@@ -1,66 +1,82 @@
 #!/usr/bin/env bash
-# Single source of truth for the colour palette: Material Design 3 colour roles
-# plus the ANSI colours of the terminal. Hex values WITHOUT the leading '#'.
-#
-# The values below are the fallback: the M3 baseline dark scheme. The roles are
-# replaced by the ones matugen derives from the wallpaper (`apply.sh image FILE`,
-# run by sway/scripts/wallpaper.sh), stored in ~/.local/state/colors/palette.sh
-# and loaded at the end of this file. `apply.sh reset` goes back to these.
+# Single source of truth for the colour palette: gruvbox-material (dark, medium
+# background, "material" foreground: https://github.com/sainnhe/gruvbox-material)
+# under the names of the Material Design 3 colour roles that the rest of the
+# config uses, plus the ANSI colours of the terminal. Hex values WITHOUT the
+# leading '#'.
 #
 # Everything else is generated from here by apply.sh: sway/colors.conf,
-# foot/colors.ini, tmux/colors.conf, the Taskwarrior theme and, from
-# templates/, the mako, wofi and swaylock configs. Do not edit those.
+# foot/colors.ini, tmux/colors.conf, the Taskwarrior theme, the zsh palette, the
+# GTK colours and, from templates/, the mako, wofi and swaylock configs. Do not
+# edit those. nvim uses the gruvbox-material plugin itself.
 
-# --- M3 roles (dynamic) ------------------------------------------------------
+# --- gruvbox-material, dark medium --------------------------------------------
+#   bg_dim 1b1b1b  bg0 282828  bg1 32302f  bg_current_word 3c3836  bg3 45403d
+#   bg5 5a524c  grey1 928374  grey2 a89984  fg0 d4be98  fg1 ddc7a1
+#   red ea6962  orange e78a4e  yellow d8a657  green a9b665  aqua 89b482
+#   blue 7daea3  purple d3869b
+#   bg_visual_red 4c3432  bg_visual_yellow 4f422e  bg_visual_blue 374141
+#   bg_visual_purple 443840
+
+# --- Roles --------------------------------------------------------------------
 # Surfaces, darkest first
-C_surface_container_lowest=0f0d13
-C_surface=141218
-C_surface_container_low=1d1b20
-C_surface_container=211f26
-C_surface_container_high=2b2930
-C_surface_container_highest=36343b
+C_surface_container_lowest=1b1b1b
+C_surface=282828
+C_surface_container_low=32302f
+C_surface_container=32302f
+C_surface_container_high=3c3836
+C_surface_container_highest=45403d
 # Text and lines on surfaces
-C_on_surface=e6e0e9
-C_on_surface_variant=cac4d0
-C_outline=938f99
-C_outline_variant=49454f
-# Accents: each with the colour for text on it and a quieter container variant
-C_primary=d0bcff
-C_on_primary=381e72
-C_primary_container=4f378b
-C_on_primary_container=eaddff
-C_secondary=ccc2dc
-C_on_secondary=332d41
-C_secondary_container=4a4458
-C_on_secondary_container=e8def8
-C_tertiary=efb8c8
-C_on_tertiary=492532
-C_tertiary_container=633b48
-C_on_tertiary_container=ffd8e4
-C_error=f2b8b5
-C_on_error=601410
-C_error_container=8c1d18
-C_on_error_container=f9dedc
+C_on_surface=d4be98
+C_on_surface_variant=a89984
+C_outline=928374
+C_outline_variant=5a524c
+# Transient messages that stand out on the dark surface
+C_inverse_surface=d4be98
+C_inverse_on_surface=32302f
+# Solid accents with dark text on them (the "fixed" roles: active workspace,
+# prompt chips)
+C_primary_fixed=d8a657
+C_primary_fixed_dim=d8a657
+C_on_primary_fixed=282828
+C_secondary_fixed=7daea3
+C_secondary_fixed_dim=7daea3
+C_on_secondary_fixed=282828
+C_tertiary_fixed=d3869b
+C_tertiary_fixed_dim=d3869b
+C_on_tertiary_fixed=282828
+# Accents: yellow, blue and purple, each with the colour for text on it and a
+# quieter container (the gruvbox-material visual backgrounds)
+C_primary=d8a657
+C_on_primary=282828
+C_primary_container=4f422e
+C_on_primary_container=ddc7a1
+C_secondary=7daea3
+C_on_secondary=282828
+C_secondary_container=374141
+C_on_secondary_container=ddc7a1
+C_tertiary=d3869b
+C_on_tertiary=282828
+C_tertiary_container=443840
+C_on_tertiary_container=ddc7a1
+C_error=ea6962
+C_on_error=282828
+C_error_container=4c3432
+C_on_error_container=ddc7a1
 
-# --- Terminal ANSI colours (static: M3 has no such roles) -------------------
-# Normal and bright variants (gruvbox hues, readable on any dark surface)
-C_red=cc241d
-C_red_b=fb4934
-C_green=98971a
-C_green_b=b8bb26
-C_yellow=d79921
-C_yellow_b=fabd2f
-C_blue=458588
-C_blue_b=83a598
-C_purple=b16286
+# --- Terminal ANSI colours ----------------------------------------------------
+# gruvbox-material uses the same value for the normal and bright variants
+C_red=ea6962
+C_red_b=ea6962
+C_green=a9b665
+C_green_b=a9b665
+C_yellow=d8a657
+C_yellow_b=d8a657
+C_blue=7daea3
+C_blue_b=7daea3
+C_purple=d3869b
 C_purple_b=d3869b
-C_aqua=689d6a
-C_aqua_b=8ec07c
-C_orange=d65d0e
-C_orange_b=fe8019
-
-# --- Roles from the wallpaper, when there are any ----------------------------
-# Written by apply.sh, which checks that every line is a plain NAME=hex
-_dyn=${XDG_STATE_HOME:-$HOME/.local/state}/colors/palette.sh
-[[ -r $_dyn ]] && . "$_dyn"
-unset _dyn
+C_aqua=89b482
+C_aqua_b=89b482
+C_orange=e78a4e
+C_orange_b=e78a4e

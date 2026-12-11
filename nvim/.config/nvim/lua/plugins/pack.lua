@@ -51,8 +51,8 @@ vim.pack.add({
   { src = 'https://github.com/catgoose/nvim-colorizer.lua' },
   -- TODO comments
   { src = 'https://github.com/folke/todo-comments.nvim' },
-  -- Material
-  { src = 'https://github.com/ellisonleao/gruvbox.nvim' },
+  -- Colorscheme (config/colorschema)
+  { src = 'https://github.com/sainnhe/gruvbox-material' },
   -- Leap
   { src = 'https://codeberg.org/andyg/leap.nvim' },
   -- Ident lines

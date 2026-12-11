@@ -9,7 +9,7 @@ require('config/vim')         -- Options (sets the leader: must come first)
 
 -- Plugins (pack installs/loads them; the rest configure them)
 require('plugins/pack')
-require('config/colorschema') -- Colorscheme (needs gruvbox from pack)
+require('config/colorschema') -- Colorscheme (needs gruvbox-material from pack)
 require('plugins/ui')         -- Centered window (must be ready before the first draw)
 
 -- Mason binaries must be on PATH before any server starts (mason itself loads later)

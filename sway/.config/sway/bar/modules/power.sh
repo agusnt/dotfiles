@@ -32,12 +32,12 @@ mod_battery() {
     esac
     [[ -n $mins ]] && printf -v time ' %dh%02dm' $((mins / 60)) $((mins % 60))
   fi
-  icon=${ICON_BAT[cap / 10]}
+  # Plugged in (charging, full or held at the charge limit): same level, with a bolt
   case $status in
-  Charging) icon=$ICON_BAT_CHARGE ;;
-  Full | "Not charging") icon=$ICON_BAT_PLUG ;;
+  Discharging | Unknown | "") icon=${ICON_BAT[cap / 10]} ;;
+  *) icon=${ICON_BAT_CHARGING[cap / 10]} ;;
   esac
-  printf -v battery '%s %3d%%%s' "$icon" "$cap" "$time"
+  printf -v battery '%s %d%%%s' "$icon" "$cap" "$time"
   heat_low "$cap" "$BAT_WARN" "$BAT_CRIT"
   battery_ic=$REPLY
   battery_info="$status, $cap%${time:+,$time $label}"

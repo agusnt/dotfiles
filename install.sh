@@ -1,31 +1,54 @@
 #!/usr/bin/env bash
 # Install the dotfiles with GNU Stow.
 # Usage: ./install.sh [-f] [-u] [-D] [package...]   (no packages: all)
+#        ./install.sh -s
 #   -f, --force      overwrite existing files at the target (backed up first)
 #   -u, --update     pull the repo (if it is a git checkout) and re-stow, so new
 #                    or removed files in the local config are reflected in $HOME
 #   -D, --delete     uninstall (do this before deleting a package from the repo)
+#   -s, --system     only install the system files of .etc/ into /etc (with sudo;
+#                    stow cannot: it links into $HOME), e.g. udev rules
 # Each package is stowed on its own: a conflict in one does not block the rest.
 set -euo pipefail
 self=$(readlink -f "$0")
 cd "$(dirname "$self")"
 
-command -v stow >/dev/null || { echo "Install GNU stow first" >&2; exit 1; }
-[[ -f .stowrc ]] || { echo ".stowrc missing in $PWD" >&2; exit 1; }
-
-force=0 update=0 delete=0 pkgs=()
+force=0 update=0 delete=0 system=0 pkgs=()
 while (($#)); do
   case $1 in
     -f|--force) force=1 ;;
     -u|--update) update=1 ;;
     -D|--delete) delete=1 ;;
-    -h|--help) sed -n '2,8p' "$self" | sed 's/^# \?//'; exit 0 ;;
+    -s|--system) system=1 ;;
+    -h|--help) sed -n '2,11p' "$self" | sed 's/^# \?//'; exit 0 ;;
     --) shift; pkgs+=("$@"); break ;;
     -*) echo "Unknown option: $1" >&2; exit 1 ;;
     *) pkgs+=("${1%/}") ;;   # shell completion adds a trailing slash
   esac
   shift
 done
+
+# -s: copy what differs from .etc/ into /etc, then let udev re-read its rules
+# and apply them to the devices already plugged in
+if ((system)); then
+  sudo=sudo; ((EUID == 0)) && sudo=
+  changed=0
+  while IFS= read -r -d '' rel; do
+    cmp -s ".etc/$rel" "/etc/$rel" && continue
+    $sudo install -D -m 0644 ".etc/$rel" "/etc/$rel"
+    echo "Installed /etc/$rel"
+    changed=1
+  done < <(cd .etc && find . -type f -printf '%P\0')
+  if ((changed)) && command -v udevadm >/dev/null; then
+    $sudo udevadm control --reload
+    $sudo udevadm trigger --subsystem-match=usb --action=add
+  fi
+  ((changed)) || echo "/etc is up to date"
+  exit 0
+fi
+
+command -v stow >/dev/null || { echo "Install GNU stow first" >&2; exit 1; }
+[[ -f .stowrc ]] || { echo ".stowrc missing in $PWD" >&2; exit 1; }
 
 # pkg_files PKG: the files of a package, relative to it, NUL-separated
 # (what .stowrc tells stow to ignore is skipped here too)

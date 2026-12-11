@@ -14,38 +14,140 @@ drain() {
   done
 }
 
-# Separator between groups: vertical bar, dimmed
-SEP='│'
+# Spacing: between groups a gap of CHIP_GAP px (bar background, no text); inside
+# a chip one space before each block and one at the end of the chip
+CHIP_GAP=4
+SEP=' │' # between groups that are not chips (the next block brings its own leading space)
 
-# Start a new group: a separator is drawn before its first block
-# (except for the first group).
+# Text needs at least this contrast with its background (WCAG ratio; 4.5 = AA
+# for normal text). See readable.
+MIN_CONTRAST=4.5
+
+# readable FG BG: FG, moved towards black (on a light BG) or white (on a dark
+# one) just enough to reach MIN_CONTRAST against BG; FG itself when it already
+# does. Result in REPLY. Cached per pair: awk only runs the first time a pair
+# shows up (the colours change only when the bar restarts).
+declare -A readable_cache=()
+readable() {
+  REPLY=$1
+  [[ $1 == '#'?????? && $2 == '#'?????? ]] || return 0
+  local key=$1$2
+  if [[ -z ${readable_cache[$key]:-} ]]; then
+    readable_cache[$key]=$(awk -v fg="${1#\#}" -v bg="${2#\#}" -v min="$MIN_CONTRAST" '
+      function hex(s, i) { return index("0123456789abcdef", substr(tolower(s), i, 1)) - 1 }
+      function byte(s, i) { return hex(s, i) * 16 + hex(s, i + 1) }
+      function lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4 }
+      function lum(r, g, b) { return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) }
+      function ratio(a, b) { return a > b ? (a + 0.05) / (b + 0.05) : (b + 0.05) / (a + 0.05) }
+      BEGIN {
+        r = byte(fg, 1); g = byte(fg, 3); b = byte(fg, 5)
+        lb = lum(byte(bg, 1), byte(bg, 3), byte(bg, 5))
+        to = ratio(0, lb) > ratio(1, lb) ? 0 : 255 # black or white: whichever contrasts more
+        for (s = 0; s <= 40; s++) {
+          k = s / 40
+          nr = int(r + (to - r) * k + 0.5); ng = int(g + (to - g) * k + 0.5); nb = int(b + (to - b) * k + 0.5)
+          if (ratio(lum(nr, ng, nb), lb) >= min) break
+        }
+        printf "#%02x%02x%02x", nr, ng, nb
+      }')
+  fi
+  REPLY=${readable_cache[$key]}
+}
+
+# Start a new group: group [BACKGROUND FOREGROUND]. With colours the group is a
+# chip: every block of it on BACKGROUND, text and icons in FOREGROUND, a space
+# at its end and a CHIP_GAP px gap after it (see bar.sh: a different colour per
+# group). Without them: the bar's own colours, after a SEP block. chip_end
+# closes the last chip of a frame.
 group_start=0
+group_bg=""
+group_fg=""
+chip_open=0
 group() {
+  chip_end
   group_start=1
+  group_bg=${1:-}
+  group_fg=${2:-}
+}
+
+chip_end() {
+  ((chip_open)) || return 0
+  blocks+=',{"name":"pad","full_text":" ","separator":false,"separator_block_width":'$CHIP_GAP',"background":"'$group_bg'"}'
+  chip_open=0
+}
+
+# icons TEXT [COLOUR]: TEXT with every icon (private-use character: Nerd Font)
+# in the icon font and size of icons.sh, so all icons are the same size
+# whatever font the text falls back to, and in COLOUR. Icons listed in
+# ICON_SMALL (glyphs that fill their whole cell and look bigger than the rest)
+# take ICON_FONT_SMALL instead. Result in REPLY.
+icons() {
+  local t=$1 col=${2:-} out="" run="" font="" f c n i
+  for ((i = 0; i < ${#t}; i++)); do
+    c=${t:i:1}
+    printf -v n '%d' "'$c"
+    f=""
+    if ((n >= 0xE000 && n <= 0xF8FF || n >= 0xF0000)); then
+      f=normal
+      [[ -n ${ICON_SMALL:-} && $ICON_SMALL == *"$c"* ]] && f=small
+    fi
+    if [[ $f != "$font" && -n $run ]]; then
+      icon_span "$font" "$run" "$col"
+      out+=$REPLY
+      run=""
+    fi
+    font=$f
+    if [[ -n $f ]]; then run+=$c; else out+=$c; fi
+  done
+  if [[ -n $run ]]; then
+    icon_span "$font" "$run" "$col"
+    out+=$REPLY
+  fi
+  REPLY=$out
+}
+
+# icon_span normal|small TEXT [COLOUR]: TEXT in the matching icon font. Result
+# in REPLY.
+icon_span() {
+  if [[ $1 == small ]]; then
+    REPLY="<span font='$ICON_FONT_SMALL' rise='$ICON_RISE_SMALL'${3:+ foreground='$3'}>$2</span>"
+  else
+    REPLY="<span font='$ICON_FONT' rise='$ICON_RISE'${3:+ foreground='$3'}>$2</span>"
+  fi
 }
 
 # Append a block: add NAME TEXT [BLOCK_COLOR] [ICON_COLOR]
-# The leading icon (a first word that is not alphanumeric) is coloured on its own with
-# pango markup, only when ICON_COLOR or BLOCK_COLOR is given: colours only
-# signal a measurement, never a category.
+# The icons take ICON_COLOR, else BLOCK_COLOR, else the group's foreground.
+# BLOCK_COLOR (yellow, red) is only for a measurement that needs attention: it
+# replaces the group's foreground for the whole block.
 blocks=""
 add() {
   [[ -n $2 ]] || return
-  local t=${2//[[:cntrl:]]/ } icon
+  local t=${2//[[:cntrl:]]/ }
   t=${t//&/&amp;}
   t=${t//</&lt;}
   t=${t//>/&gt;}
-  icon=${t%% *}
-  [[ $icon == [[:alnum:]]* || -z ${4:-$3} ]] ||
-    t="<span foreground='${4:-$3}'>$icon</span>${t#"$icon"}"
+  # Colours of the text and the icons, readable on the chip whatever they are
+  local fg=${3:-$group_fg} ic=${4:-${3:-$group_fg}}
+  if [[ -n $group_bg ]]; then
+    readable "$fg" "$group_bg"; fg=$REPLY
+    readable "$ic" "$group_bg"; ic=$REPLY
+  fi
+  icons "$t" "$ic"
+  t=$REPLY
   t=${t//\\/\\\\}
   t=${t//\"/\\\"}
-  if ((group_start)) && [[ -n $blocks ]]; then
-    blocks+=',{"name":"sep","full_text":" '$SEP' ","separator":false,"separator_block_width":0,"color":"'$DIM'"}'
+  if ((group_start)); then
+    if [[ -n $group_bg ]]; then
+      chip_open=1
+    elif [[ -n $blocks ]]; then
+      blocks+=',{"name":"sep","full_text":"'"$SEP"'","separator":false,"separator_block_width":0,"color":"'$DIM'"}'
+    fi
   fi
   group_start=0
-  blocks+=${blocks:+,}'{"name":"'$1'","full_text":" '$t' ","markup":"pango","separator":false,"separator_block_width":0'
-  [[ -n $3 ]] && blocks+=',"color":"'$3'"'
+  blocks+=${blocks:+,}'{"name":"'$1'","full_text":" '$t'","markup":"pango","separator":false,"separator_block_width":0'
+  [[ -n $fg ]] && blocks+=',"color":"'$fg'"'
+  ((chip_open)) && blocks+=',"background":"'$group_bg'"'
   blocks+='}'
 }
 

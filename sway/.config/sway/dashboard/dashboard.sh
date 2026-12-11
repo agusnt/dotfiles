@@ -119,7 +119,7 @@ tab_bar() {
   local i bar=""
   for i in "${!TAB_NAMES[@]}"; do
     if ((i == tab)); then
-      bar+=$'\e[7m'" $((i + 1)) ${TAB_NAMES[i]} ${R} "
+      bar+="${TAB} $((i + 1)) ${TAB_NAMES[i]} ${R} "
     elif (($1)); then
       bar+="${DIMC} $((i + 1)) ${TAB_NAMES[i]} ${R} "
     else

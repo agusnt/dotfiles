@@ -25,10 +25,11 @@ local function fileformat()
   return f ~= 'unix' and f or ''
 end
 
--- Status line: gruvbox theme, no separators between components
+-- Status line: gruvbox-material theme (shipped by the colorscheme plugin), no
+-- separators between components
 require('lualine').setup({
   options = {
-    theme = 'gruvbox', -- Same palette as the colorscheme
+    theme = 'gruvbox-material',
     component_separators = { left = '', right = '' },
     section_separators = { left = '', right = '' },
   },

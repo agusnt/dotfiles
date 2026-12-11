@@ -32,7 +32,7 @@ mod_cpu() {
   cpu_c=""
   ((pct >= CPU_SHOW)) || return
   level "$pct" "${ICON_SLICE[@]}"
-  printf -v cpu '%s %3d%%' "$REPLY" "$pct"
+  printf -v cpu '%s %d%%' "$REPLY" "$pct"
   heat "$pct"
   cpu_ic=$REPLY
   ((pct >= LOAD_CRIT)) && cpu_c=$RED
@@ -57,7 +57,7 @@ mod_ram() {
   ram_c=""
   ((pct >= RAM_SHOW)) || return
   level "$pct" "${ICON_SLICE[@]}"
-  printf -v ram '%s %3d%%' "$REPLY" "$pct"
+  printf -v ram '%s %d%%' "$REPLY" "$pct"
   heat "$pct"
   ram_ic=$REPLY
   if ((stot)); then
@@ -84,7 +84,7 @@ mod_temp() {
   fi
   ((t >= TEMP_SHOW)) || return
   level $(((t - 30) * 100 / 70)) "${ICON_THERM[@]}"
-  printf -v temp '%s %2d' "$REPLY" "$t"
+  printf -v temp '%s %d' "$REPLY" "$t"
   heat "$t" "$TEMP_WARN" "$TEMP_CRIT"
   temp_ic=$REPLY
   ((t >= TEMP_CRIT)) && temp_c=$RED
@@ -104,7 +104,7 @@ mod_disk() {
     label=$target
     [[ $target == "$HOME" ]] && label="~"
     level "$pct" "${ICON_SLICE[@]}"
-    printf -v REPLY '%s %s %3d%%' "$REPLY" "$label" "$pct"
+    printf -v REPLY '%s %s %d%%' "$REPLY" "$label" "$pct"
     disk+="${disk:+ }$REPLY"
     ((pct > max)) && max=$pct
     ((pct >= LOAD_CRIT)) && disk_c=$RED

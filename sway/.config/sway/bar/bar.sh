@@ -55,10 +55,18 @@ done <"$dir/../colors.conf"
 unset _s _n _v
 RED="#$C_error"
 GRN="#$C_green_b"
-BLU="#$C_primary"
 YEL="#$C_yellow_b"
 DIM="#$C_outline"
-WHT="#$C_on_surface"
+# Groups without a background (no chips): text in the bar's statusline colour,
+# and colour only for what needs attention (RED, YEL, GRN, DIM above). Give a
+# group "BACKGROUND FOREGROUND" here to turn it back into a chip (see core.sh).
+CHIP_ALERTS=()
+CHIP_AUDIO=()
+CHIP_SYSTEM=()
+CHIP_NETWORK=()
+CHIP_POWER=()
+CHIP_SESSION=()
+CHIP_CLOCK=()
 
 . "$dir/../lib/settings.sh" # thresholds, BACKUP_STAMP, BACKUP_WARN_H (CITY is only used by dashboard.sh)
 . "$dir/icons.sh"
@@ -187,37 +195,38 @@ for ((t = 0; ; t++)); do
   blocks=""
   # Groups by function, separated by a bar. Alerts come first: they are empty while
   # all is well and would otherwise shift the other blocks when they appear.
-  group # alerts
+  group "${CHIP_ALERTS[@]}" # alerts
   add log "$log_s" "$RED"
   add failed "$failed" "$RED"
   add reboot "$reboot" "$YEL"
   add backup "$borg$backup" "$backup_c"
-  group # audio and brightness
+  group "${CHIP_AUDIO[@]}" # audio and brightness
   add vol "$vol" "$vol_c"
-  add bt "$bt" "$BLU"
   add mic "$mic" "$mic_c"
   add cam "$cam" "$cam_c"
   add bright "$bright"
-  group # system load
+  group "${CHIP_SYSTEM[@]}" # system load
   add cpu "$cpu" "$cpu_c" "$cpu_ic"
   add ram "$ram" "$ram_c" "$ram_ic"
   add temp "$temp" "$temp_c" "$temp_ic"
   add disk "$disk" "$disk_c" "$disk_ic"
-  group # network
+  group "${CHIP_NETWORK[@]}" # connections: network and Bluetooth
   add wifi "$wifi_s" "$wifi_c" "$wifi_ic"
   add eth "$eth_s" "$eth_c" "$eth_ic"
   add phone "$phone_s" "$phone_c" "$phone_ic"
   [[ -n $wg ]] && add data "$wg"
-  group # power
+  add bt "$bt"
+  group "${CHIP_POWER[@]}" # power
   add gov "$gov"
   add battery "$battery" "" "$battery_ic"
-  group # session
+  group "${CHIP_SESSION[@]}" # session
   add others "$others"
-  add layout "$layout" "$WHT"
+  add layout "$layout"
   add kbd "$kbd"
   add dnd "$dnd"
-  group # clock
+  group "${CHIP_CLOCK[@]}" # clock
   add date "$date"
+  chip_end
 
   # Only redraw swaybar when something changed
   if [[ $blocks != "$prev_blocks" ]]; then

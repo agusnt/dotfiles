@@ -15,8 +15,27 @@ mic_in_use() {
     END { if (n && !skip) print "x" }') ]]
 }
 
+# Is the default sink headphones (or a headset)? Looks at its properties
+# (wpctl inspect, passed as $1) and, with pactl, at its active port
+# ("analog-output-headphones", "[Out] Headphones") and form factor / icon
+# (Bluetooth: "headphone", "headset", "audio-headphones-bluetooth").
+sink_is_headphones() {
+  local info=$1 name
+  if [[ -v have[pactl] ]] && name=$(pactl get-default-sink 2>/dev/null); then
+    info+=$'\n'$(pactl list sinks 2>/dev/null | awk -v n="$name" '
+      /^Sink #/ { on = 0 }
+      $1 == "Name:" { on = ($2 == n) }
+      on && /Active Port:|device.form_factor|device.icon_name/')
+  fi
+  shopt -s nocasematch
+  [[ $info == *headphone* || $info == *headset* ]]
+  local r=$?
+  shopt -u nocasematch
+  return $r
+}
+
 mod_vol() {
-  local out v muted
+  local out v muted info kind
   vol=""
   vol_c=""
   mic=""
@@ -25,12 +44,20 @@ mod_vol() {
   out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null) || return
   read -r _ v muted <<<"$out"
   v=$((10#${v/./}))
-  level "$v" "${ICON_VOL[@]}"
-  vol=$REPLY
-  [[ $muted == *MUTED* ]] && vol=$ICON_VOL_MUTE && vol_c=$RED
-  # Bluetooth sink: prefix the Bluetooth audio icon to the volume icon
-  [[ $(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null) == *bluez* ]] && sink_bluez=1 && vol="$ICON_VOL_BT $vol"
-  printf -v vol '%s %3d%%' "$vol" "$v"
+  # Icon by device: headphones or speakers, muted or not (Bluetooth output
+  # shows in mod_bt)
+  info=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+  [[ $info == *bluez* ]] && sink_bluez=1
+  kind=SPEAKER
+  sink_is_headphones "$info" && kind=HEADPHONES
+  if [[ $muted == *MUTED* ]]; then
+    vol_c=$RED
+    out=ICON_VOL_${kind}_MUTE
+  else
+    out=ICON_VOL_$kind
+  fi
+  vol=${!out}
+  printf -v vol '%s %d%%' "$vol" "$v"
 
   out=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null) || return
   if [[ $out == *MUTED* ]]; then
@@ -55,7 +82,7 @@ mod_vol() {
 }
 
 # Bluetooth: icon whenever the adapter is powered (connected icon when a
-# device is connected or the default sink is bluez). Runs after mod_vol, which
+# device is connected, audio icon when the default sink is bluez). Runs after mod_vol, which
 # sets $sink_bluez.
 mod_bt() {
   bt=""
@@ -65,7 +92,9 @@ mod_bt() {
   compgen -G '/sys/class/bluetooth/hci*' >/dev/null || return
   [[ $(timeout 1 bluetoothctl show 2>/dev/null) == *"Powered: yes"* ]] || return
   bt=$ICON_BT
-  if ((sink_bluez)) || [[ -n $(timeout 1 bluetoothctl devices Connected 2>/dev/null) ]]; then
+  if ((sink_bluez)); then
+    bt=$ICON_BT_AUDIO
+  elif [[ -n $(timeout 1 bluetoothctl devices Connected 2>/dev/null) ]]; then
     bt=$ICON_BT_CONN
   fi
 }

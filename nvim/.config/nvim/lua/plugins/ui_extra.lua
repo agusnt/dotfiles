@@ -141,14 +141,14 @@ require("noice").setup({
   },
 })
 
--- Popup borders in the gruvbox yellow (a colorscheme clears them, so reapply)
+-- Popup borders in the gruvbox-material yellow (a colorscheme clears them, so reapply)
 local function noice_colors()
-  vim.api.nvim_set_hl(0, "NoiceCmdlinePopupBorder", { fg = "#fabd2f" })
-  vim.api.nvim_set_hl(0, "NoiceCmdlinePopupTitle", { fg = "#fabd2f", bold = true })
-  vim.api.nvim_set_hl(0, "NoiceCmdlineIcon", { fg = "#fabd2f" })
-  vim.api.nvim_set_hl(0, "NoiceCmdlinePopupBorderSearch", { fg = "#83a598" })
-  vim.api.nvim_set_hl(0, "NoiceCmdlineIconSearch", { fg = "#83a598" })
-  vim.api.nvim_set_hl(0, "NoicePopupmenuBorder", { fg = "#fabd2f" })
+  vim.api.nvim_set_hl(0, "NoiceCmdlinePopupBorder", { fg = "#d8a657" })
+  vim.api.nvim_set_hl(0, "NoiceCmdlinePopupTitle", { fg = "#d8a657", bold = true })
+  vim.api.nvim_set_hl(0, "NoiceCmdlineIcon", { fg = "#d8a657" })
+  vim.api.nvim_set_hl(0, "NoiceCmdlinePopupBorderSearch", { fg = "#7daea3" })
+  vim.api.nvim_set_hl(0, "NoiceCmdlineIconSearch", { fg = "#7daea3" })
+  vim.api.nvim_set_hl(0, "NoicePopupmenuBorder", { fg = "#d8a657" })
 end
 vim.api.nvim_create_autocmd("ColorScheme", { callback = noice_colors })
 noice_colors()
