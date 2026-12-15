@@ -14,7 +14,8 @@
 #     enabled without asking: without it this one would start disabled).
 # And the native host manifest (dotfiles_colors.json) in
 # ~/.mozilla/native-messaging-hosts and ~/.thunderbird/native-messaging-hosts.
-# Restart Firefox and Thunderbird afterwards.
+# Restart Firefox and Thunderbird twice afterwards: on the first start they
+# only register an extension found in the profile, it runs from the second.
 
 set -eu
 ext=$(dirname "$(readlink -f "$0")")
@@ -84,4 +85,4 @@ for d in "$HOME/.mozilla/native-messaging-hosts" "$HOME/.thunderbird/native-mess
 }
 JSON
 done
-echo "Restart Firefox and Thunderbird."
+echo "Restart Firefox and Thunderbird twice: the first start registers the extension, the second runs it."
