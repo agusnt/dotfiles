@@ -1,18 +1,24 @@
 #!/usr/bin/python3
-"""Zen mode: the lone window of the workspace, centred at two thirds of the width.
+"""Zen mode: what the workspace shows, centred at two thirds of the width.
 
-Like zen mode in tmux (.tmux/zen.sh) or Neovim: with a single tiled window
-on the focused workspace, it floats in the middle of the workspace, two thirds
-as wide and as tall as it (the bar stays clear). Run again to put it back in
-the tiling. It also goes back on its own as soon as the workspace stops
-having that one window: another window opens or is moved there, or this one
-is closed, moved away or made tiled by hand.
+Like zen mode in tmux (.tmux/zen.sh) or Neovim: when the focused workspace
+shows a single pane, it floats in the middle of the workspace, two thirds as
+wide and as tall as it (the bar stays clear). A pane is a lone window, or a
+tabbed or stacked group whose tabs are each one window (the whole group
+floats, tabs and all). Run again to put it back in the tiling.
+
+It also goes back on its own as soon as two windows are shown side by side
+or one above the other: a window tiled on the workspace beside it (opened,
+or moved there), or a split inside it (a tab split in two, the group made
+splith or splitv). Tabs opened, closed or switched in the group, or a change
+between tabbed and stacked, leave it on; so does closing all but one window.
 
 Why floating and not gaps: smart_gaps (10-looks.conf) drops every gap on a
 lone window, and it can only be changed for all workspaces at once.
 
-While on, the window carries the hidden mark _zen and this script waits for
-sway events; its pid is in $XDG_RUNTIME_DIR/sway-zen-<con_id>.pid.
+While on, the floating container carries the hidden mark _zen and this
+script waits for sway events; its pid is in
+$XDG_RUNTIME_DIR/sway-zen-<con_id>.pid.
 
 Bound to $mod+Shift+f (config.d/30-keys.conf).
 """
@@ -42,17 +48,48 @@ def notify(text):
         pass
 
 
-def views(con):
-    """every window (view) under con, tiled or floating"""
-    for child in con.nodes + con.floating_nodes:
-        if child.nodes or child.floating_nodes:
-            yield from views(child)
-        elif child.type in ('con', 'floating_con') and (child.pid or child.window):
-            yield child
+def tiled(con):
+    """the windows tiled under con (a floating group's windows are not)"""
+    out = []
+    for child in con.nodes:
+        out += [child] if is_view(child) else tiled(child)
+    return out
 
 
-def tiled(ws):
-    return [v for v in views(ws) if v.type == 'con']
+def is_view(con):
+    return not con.nodes and bool(con.pid or con.window)
+
+
+def single(con):
+    """one window, maybe wrapped in containers of a single child"""
+    if is_view(con):
+        return True
+    return len(con.nodes) == 1 and single(con.nodes[0])
+
+
+def is_pane(con):
+    """one window, or a tabbed/stacked group of single windows"""
+    if single(con):
+        return True
+    if len(con.nodes) == 1:
+        return is_pane(con.nodes[0])
+    return con.layout in ('tabbed', 'stacked') and all(single(c) for c in con.nodes)
+
+
+def pane(ws):
+    """what to centre on WS: a container or window, the workspace itself when
+    it is tabbed or stacked (sway wraps its children to float them), or None
+    when it shows more than one pane"""
+    if len(ws.nodes) == 1 and is_pane(ws.nodes[0]):
+        return ws.nodes[0]
+    if len(ws.nodes) > 1 and is_pane(ws):
+        return ws
+    return None
+
+
+def marked(tree):
+    found = tree.find_marked(MARK)
+    return found[0] if found else None
 
 
 def stop(con_id):
@@ -73,26 +110,42 @@ def main():
     if ws is None:
         return
 
-    # On already: the same key puts the window back
-    zen = [v for v in views(ws) if MARK in v.marks]
-    if zen:
-        if not stop(zen[0].id):  # its instance is gone: undo by hand
-            ipc.command(f'[con_id={zen[0].id}] unmark {MARK}, floating disable')
+    # On already: the same key puts it back
+    zen = marked(tree)
+    if zen and zen.workspace() and zen.workspace().id == ws.id:
+        if not stop(zen.id):  # its instance is gone: undo by hand
+            ipc.command(f'[con_mark="{MARK}"] unmark {MARK}, floating disable')
         return
 
-    windows = tiled(ws)
-    if len(windows) != 1:
-        notify('Only with a single tiled window on the workspace')
+    unit = pane(ws)
+    if unit is None:
+        notify('Only with a single window, or a tabbed or stacked group, on the workspace')
         return
-    win, ws_id, r = windows[0], ws.id, ws.rect
+    # Focus a window of it (the focused one when it is inside), then its
+    # parents up to the pane, and float that
+    leaves = [unit] if is_view(unit) else tiled(unit)
+    win = focused if any(v.id == focused.id for v in leaves) else leaves[0]
+    ups, con = 0, win
+    while con.id != unit.id:
+        con, ups = con.parent, ups + 1
+    ws_id, r = ws.id, ws.rect
     # The same space above and below as between tiled windows (gaps inner)
     h = r.height - 2 * MARGIN
-    ipc.command(f'[con_id={win.id}] mark --add {MARK}, floating enable, '
+    # ";" and not ",": after a criteria, commands joined by "," still act on
+    # the window it matched, not on the focus
+    ipc.command(f'[con_id={win.id}] focus' + '; focus parent' * ups
+                + f'; mark --add {MARK}, floating enable, '
                 f'resize set width {int(r.width * WIDTH)} px height {h} px, move position center')
     # Terminals round their size to whole cells after the resize: centre again
     time.sleep(0.15)
-    ipc.command(f'[con_id={win.id}] move position center')
-    with open(pidfile(win.id), 'w') as f:
+    ipc.command(f'[con_mark="{MARK}"] move position center')
+    # Back to the window that had the focus (focus parent left it on the group)
+    ipc.command(f'[con_id={win.id}] focus')
+    zen = marked(ipc.get_tree())
+    if zen is None:
+        return
+    zen_id = zen.id
+    with open(pidfile(zen_id), 'w') as f:
         f.write(str(os.getpid()))
 
     done = []
@@ -101,22 +154,21 @@ def main():
         if done:
             sys.exit(0)
         done.append(True)
-        # A closed window just makes these fail
-        ipc.command(f'[con_id={win.id}] unmark {MARK}, floating disable')
+        # Gone already: this just fails
+        ipc.command(f'[con_mark="{MARK}"] unmark {MARK}, floating disable')
         try:
-            os.remove(pidfile(win.id))
+            os.remove(pidfile(zen_id))
         except OSError:
             pass
         sys.exit(0)
 
     def check(*_):
-        """still a lone window, floating, on its workspace? if not, back"""
-        tree = ipc.get_tree()
-        con = tree.find_by_id(win.id)
-        if con is None or con.type != 'floating_con' or MARK not in con.marks:
+        """still one pane, floating, alone on its workspace? if not, back"""
+        con = marked(ipc.get_tree())
+        if con is None or con.type != 'floating_con':
             restore()
         w = con.workspace()
-        if w is None or w.id != ws_id or tiled(w):
+        if w is None or w.id != ws_id or tiled(w) or not is_pane(con):
             restore()
 
     signal.signal(signal.SIGTERM, restore)
@@ -125,6 +177,9 @@ def main():
     for ev in (i3ipc.Event.WINDOW_NEW, i3ipc.Event.WINDOW_CLOSE, i3ipc.Event.WINDOW_MOVE,
                i3ipc.Event.WINDOW_FLOATING, i3ipc.Event.WINDOW_MARK):
         events.on(ev, check)
+    # Splits and layouts change from key bindings, with no window event; the
+    # binding event comes before sway runs the command: let it finish
+    events.on(i3ipc.Event.BINDING, lambda *_: (time.sleep(0.05), check()))
     events.on(i3ipc.Event.SHUTDOWN, restore)
     try:
         events.main()
