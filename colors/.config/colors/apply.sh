@@ -1,28 +1,26 @@
 #!/usr/bin/env bash
 # Generate every colour file from the palette (palette.sh: gruvbox-material
-# under the Material Design 3 role names, plus the terminal's ANSI colours)
-# and, for most of the desktop, from the wallpaper's own roles.
+# under the Material Design 3 role names, plus the terminal's ANSI colours),
+# its roles taken from the wallpaper when there are any.
 # Usage: apply.sh [generate | apply | reload | wallpaper [PICTURE] [-f]]
 #   generate      (default) write sway/colors.conf, foot/colors.ini,
 #                 tmux/colors.conf, the Taskwarrior theme, the zsh palette,
 #                 conky's colours and, from templates/, the GTK colours and the
 #                 mako, wofi and swaylock configs
 #   apply         generate, then reload
-#   reload        make the running sway, swaybar, mako, tmux, foot and conky pick
-#                 the files up
+#   reload        make the running sway, swaybar, mako, tmux, foot, Thunar and
+#                 conky pick the files up
 #   wallpaper     take the roles from PICTURE (default ~/.cache/wallpaper/current,
-#                 the picture of the day), then write and reload what follows
-#                 the wallpaper; nothing when they already come from that
-#                 picture, unless -f
+#                 the picture of the day), then generate and reload; nothing
+#                 when they already come from that picture, unless -f
 # The generated files are not in git: install.sh runs `apply.sh generate`.
 #
-# The wallpaper: sway (and with it the bar, the dashboard and
-# layout-border.py), foot, tmux, zsh, mako, wofi and conky take the Material Design 3
-# roles (dark, tonal spot) that matugen (>= 4, `cargo install matugen`) finds
-# in the picture. sway/scripts/wallpaper.sh runs `apply.sh wallpaper` whenever
-# it shows one; the roles are kept in ~/.local/state/colors/wallpaper.sh.
-# Until then, or without matugen, they keep the palette's. The ANSI colours,
-# and GTK, swaylock and Taskwarrior, always keep palette.sh.
+# The wallpaper: every file takes the Material Design 3 roles (dark, tonal
+# spot) that matugen (>= 4, `cargo install matugen`) finds in the picture.
+# sway/scripts/wallpaper.sh runs `apply.sh wallpaper` whenever it shows one;
+# the roles are kept in ~/.local/state/colors/wallpaper.sh. Until then, or
+# without matugen, the palette's are used. The ANSI colours (red, green...)
+# always come from palette.sh: matugen has none.
 
 set -eu
 dir=$(dirname "$(readlink -f "$0")")
@@ -298,32 +296,22 @@ generate_conky() {
   } >"$(pkgfile conky/colors.lua)"
 }
 
-# generate_fixed: the files that always come from the palette
-generate_fixed() {
-  generate_task
-  render gtk.css "$repo/gtk/.config/gtk-3.0/colors.css"
-  render gtk.css "$repo/gtk/.config/gtk-4.0/colors.css"
-  render swaylock.config "$(pkgfile swaylock/config)"
-}
-
-# generate_following: the files that follow the wallpaper, with its roles when
-# there are any. Open shells pick theirs up before the next prompt
-# (45-theme.zsh).
-generate_following() {
+# generate: every file, with the wallpaper's roles when there are any. Open
+# shells pick theirs up before the next prompt (45-theme.zsh).
+generate() {
+  load
   load_wallpaper || true
   generate_sway
   generate_foot
   generate_tmux
   generate_zsh
+  generate_task
   generate_conky
+  render gtk.css "$repo/gtk/.config/gtk-3.0/colors.css"
+  render gtk.css "$repo/gtk/.config/gtk-4.0/colors.css"
   render mako.config "$(pkgfile mako/config)"
   render wofi.css "$(pkgfile wofi/style.css)"
-}
-
-generate() {
-  load
-  generate_fixed
-  generate_following
+  render swaylock.config "$(pkgfile swaylock/config)"
 }
 
 # wallpaper [PICTURE] [-f]: see the usage above
@@ -342,8 +330,7 @@ wallpaper() {
   fi
   roles_from "$img" || return 0 # without matugen everything keeps its colours
   printf '%s\n' "$img" >"$state/source"
-  load
-  generate_following
+  generate
   reload
 }
 
@@ -379,8 +366,8 @@ reload_foot() {
 # reload: running programs that can re-read their colours. A sway reload also
 # restarts swaybar and layout-border.py (exec_always); conky's panels are
 # started again by panels.sh (a reload of conky would move them to the output
-# that has the focus); foot gets its colours sent (reload_foot); wofi,
-# swaylock and task read theirs when they start.
+# that has the focus); foot gets its colours sent (reload_foot); GTK apps,
+# wofi, swaylock and task read theirs when they start.
 reload() {
   if [[ -n ${SWAYSOCK:-} ]] && command -v swaymsg >/dev/null; then
     swaymsg reload >/dev/null || true
@@ -390,6 +377,12 @@ reload() {
     tmux source-file ~/.tmux.conf >/dev/null 2>&1 || true
   fi
   reload_foot
+  # Thunar's daemon keeps the GTK colours it started with: quit it while it
+  # has no window open (D-Bus starts it again when one is asked for)
+  if pgrep -x Thunar >/dev/null && [[ -n ${SWAYSOCK:-} ]] &&
+    ! swaymsg -t get_tree -r 2>/dev/null | grep -qiE '"app_id": "[^"]*thunar'; then
+    thunar -q 2>/dev/null || true
+  fi
   if pgrep -x conky >/dev/null && [[ -x $repo/conky/.config/conky/panels.sh ]]; then
     "$repo/conky/.config/conky/panels.sh" || true
   fi
@@ -400,5 +393,5 @@ generate) generate ;;
 apply) generate; reload ;;
 reload) reload ;;
 wallpaper) shift; wallpaper "$@" ;;
-*) sed -n '5,17p' "$0" | sed 's/^# \?//' >&2; exit 1 ;;
+*) sed -n '5,16p' "$0" | sed 's/^# \?//' >&2; exit 1 ;;
 esac

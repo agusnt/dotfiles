@@ -10,9 +10,9 @@
 # conky's colours, the GTK colours and, from templates/, the mako, wofi and
 # swaylock configs. Do not edit those. nvim uses the gruvbox-material plugin itself.
 #
-# sway (with its bar), foot, tmux, zsh, mako, wofi and conky take the roles below
-# from the wallpaper instead when matugen has given them (apply.sh wallpaper):
-# there these are the defaults until then.
+# The roles below are only defaults: every generated file takes them from the
+# wallpaper instead once matugen has given them (apply.sh wallpaper). The ANSI
+# colours are always these.
 
 # --- gruvbox-material, dark medium --------------------------------------------
 #   bg_dim 1b1b1b  bg0 282828  bg1 32302f  bg_current_word 3c3836  bg3 45403d
