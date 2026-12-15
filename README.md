@@ -56,6 +56,7 @@ Before deleting a package from the repo, uninstall it (`./install.sh -D <package
 | `xdg-desktop-portal` `wireplumber` `wiremix`         | portals and audio                                                       |
 | `colors`                                             | palette (gruvbox-material, or the wallpaper's), templates and `apply.sh`, see below |
 | `conky`                                              | desktop panels (system, key bindings), coloured from the wallpaper, see below |
+| `backup`                                             | `backup-check.timer`: checks every 6 h that the borgmatic backups are being made (stamp age, last run, newest archive and its size) and warns on the desktop and through the borgmatic config's apprise services; `systemctl --user enable --now backup-check.timer` |
 | `usb`                                                | `usb-allow`: USB device tree, allow blocked devices once or always (`usbcore.authorized_default=2`); `usb-allow -h` |
 
 ## Colours

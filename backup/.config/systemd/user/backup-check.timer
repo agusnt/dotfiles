@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the backups 15 minutes after boot, then every 6 hours
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=6h
+
+[Install]
+WantedBy=timers.target

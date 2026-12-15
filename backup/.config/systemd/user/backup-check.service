@@ -1,0 +1,10 @@
+[Unit]
+Description=Check that the backups are being made (borgmatic)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=%h/.config/backup/check.sh
