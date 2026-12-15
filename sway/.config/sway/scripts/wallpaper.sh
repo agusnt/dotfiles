@@ -21,10 +21,10 @@ show() {
   local img
   img=$(readlink -f "$dir/current") && [ -r "$img" ] || return 1
   swaymsg "output * bg \"$img\" fill" >/dev/null || return 1
-  # conky's colours follow the picture (conky/colors.sh; nothing to do when
-  # they already come from it)
-  local colors=$HOME/.config/conky/colors.sh
-  [[ -x $colors ]] && { "$colors" "$img" >/dev/null 2>&1 9>&- & }
+  # The desktop's colours follow the picture (colors/apply.sh; nothing to do
+  # when they already come from it)
+  local colors=$HOME/.config/colors/apply.sh
+  [[ -x $colors ]] && { "$colors" wallpaper "$img" >/dev/null 2>&1 9>&- & }
   return 0
 }
 

@@ -31,7 +31,8 @@ tmux/.tmux/plugins/
 # Rewritten by the application on every exit
 thunar/.config/Thunar/accels.scm
 
-# Generated from colors/palette.sh by colors/apply.sh (install.sh runs it)
+# Generated from colors/palette.sh (and the wallpaper) by colors/apply.sh
+# (install.sh runs it)
 sway/.config/sway/colors.conf
 foot/.config/foot/colors.ini
 tmux/.config/tmux/colors.conf
@@ -42,3 +43,4 @@ swaylock/.config/swaylock/config
 gtk/.config/gtk-3.0/colors.css
 gtk/.config/gtk-4.0/colors.css
 zsh/.config/zsh/05-colors.zsh
+conky/.config/conky/colors.lua

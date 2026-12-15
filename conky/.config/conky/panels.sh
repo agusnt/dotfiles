@@ -13,8 +13,8 @@
 # to the output whose workspace has the focus when conky starts, and again on
 # every reload. So each panel is started with the focus moved to its output
 # for a moment (the pointer stays where it is), and conky never reloads by
-# itself: panel.lua sets disable_auto_reload, and colors.sh runs this script
-# instead of sending SIGUSR1. After editing the panels, run panels.sh.
+# itself: panel.lua sets disable_auto_reload, and colors/apply.sh runs this
+# script instead of sending SIGUSR1. After editing the panels, run panels.sh.
 #
 # Outputs: the system panel goes to the biggest output, the key bindings to
 # the second biggest, or to the same one when there is only one.
@@ -136,7 +136,7 @@ restart() {
   wait
 }
 
-# One at a time: the watcher, colors.sh and a manual run may overlap
+# One at a time: the watcher, colors/apply.sh and a manual run may overlap
 locked() {
   exec 8>"$run/conky-panels.lock"
   flock 8
