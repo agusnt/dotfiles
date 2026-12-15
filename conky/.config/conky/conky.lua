@@ -143,6 +143,66 @@ function conky_temp(name, n, warn, crit)
   return paint(("%d°C"):format(int(t)), alert(t, tonumber(warn), tonumber(crit)))
 end
 
+-- ${lua_parse profile}: the power profile (power-profiles-daemon), with the
+-- bar's icons (sway/bar/icons.sh, modules/power.sh): from the ACPI platform
+-- profile, or else the cpufreq governor and EPP. Empty when neither is there.
+local PROFILE_ICONS = { ["power-saver"] = "\u{f032a}", balanced = "\u{f05d1}", performance = "\u{f14de}" }
+function conky_profile()
+  local name
+  local p = read("/sys/firmware/acpi/platform_profile")
+  if p then
+    name = ({ ["low-power"] = "power-saver", quiet = "power-saver", cool = "power-saver",
+      balanced = "balanced", performance = "performance", ["balanced-performance"] = "performance" })[p] or p
+  else
+    local cpu = "/sys/devices/system/cpu/cpu0/cpufreq/"
+    local g, epp = read(cpu .. "scaling_governor"), read(cpu .. "energy_performance_preference") or ""
+    if not g then return "" end
+    if g == "performance" or epp == "performance" then name = "performance"
+    elseif g == "schedutil" or g == "ondemand" or epp:match("^balance_") or epp == "default" then name = "balanced"
+    else name = "power-saver" end
+  end
+  return icon(PROFILE_ICONS[name] or "\u{f02d7}") .. " " .. esc(name)
+end
+
+-- ${lua_parse fans}: the speed of every fan in rpm, one figure when they all
+-- agree ("off" when all stand still). The fans are those of a hwmon driver, looked up once: the
+-- laptop's own (thinkpad, dell_smm...) before acpi_fan, which only repeats
+-- one of them.
+local fan_inputs
+local function fans()
+  if fan_inputs then return fan_inputs end
+  local by = {}
+  local p = io.popen("ls -1 /sys/class/hwmon/hwmon*/fan*_input 2>/dev/null")
+  for f in (p and p:lines() or function() end) do
+    local dir = f:match("^(.*)/fan%d+_input$")
+    local name = dir and read(dir .. "/name") or ""
+    by[name] = by[name] or {}
+    table.insert(by[name], f)
+  end
+  if p then p:close() end
+  fan_inputs = {}
+  for name, list in pairs(by) do
+    if name ~= "acpi_fan" and #list > #fan_inputs then fan_inputs = list end
+  end
+  if #fan_inputs == 0 then fan_inputs = by.acpi_fan or {} end
+  table.sort(fan_inputs)
+  return fan_inputs
+end
+function conky_fans()
+  local rpm, any = {}, false
+  for _, f in ipairs(fans()) do
+    local v = num(f) or 0
+    any = any or v > 0
+    rpm[#rpm + 1] = tostring(int(v))
+  end
+  if #rpm == 0 then return "-" end
+  if not any then return "${color1}off${color}" end
+  -- thinkpad_acpi lists a lone fan twice: one figure when they all agree
+  local same = true
+  for _, v in ipairs(rpm) do same = same and v == rpm[1] end
+  return (same and rpm[1] or table.concat(rpm, " · ")) .. "${color1} rpm${color}"
+end
+
 -- ${lua_parse cores}: the load of every CPU thread as a cell (▁ to █) in the
 -- accent colour (idle ones in the outline colour, color6, busy ones warn), laid out
 -- by the CPU's topology (topology() below): the threads of one core
@@ -351,9 +411,11 @@ function conky_caption(width)
   end)
 end
 
--- ${lua_parse status}: what needs doing, empty when nothing does: package updates (apt, looked at every hour), failed systemd
--- units (the system's and the user's) and a reboot pending (Debian's
--- /run/reboot-required, or a newer kernel installed than the one running).
+-- ${lua_parse status}: what needs doing, empty when nothing does: devices
+-- (mouse, keyboard...) whose battery runs low, package updates (apt, looked
+-- at every hour), failed systemd units (the system's and the user's) and a
+-- reboot pending (Debian's /run/reboot-required, or a newer kernel installed
+-- than the one running).
 function conky_status()
   local updates = cached("updates", 3600, function()
     if os.execute("command -v apt-get >/dev/null") ~= true then return 0 end
@@ -368,7 +430,34 @@ function conky_status()
     local running = lines("uname -r")[1]
     return newest ~= nil and running ~= nil and newest ~= running
   end)
+  -- Devices on battery (mouse, keyboard, headphones: upower, looked at
+  -- every minute) that run low: under 20 %, critical under 10 %
+  local low = cached("peripherals", 60, function()
+    local found, dev = {}, nil
+    for _, l in ipairs(lines("upower -d")) do
+      local path = l:match("^Device: (.*)$")
+      if path then
+        dev = not (path:match("battery_BAT") or path:match("line_power") or path:match("DisplayDevice"))
+          and {} or nil
+        if dev then found[#found + 1] = dev end
+      elseif dev then
+        local model = l:match("^%s+model:%s+(.-)%s*$")
+        local pct = l:match("^%s+percentage:%s+(%d+)")
+        if model then dev.model = model end
+        if pct and not dev.pct then dev.pct = tonumber(pct) end
+      end
+    end
+    local out = {}
+    for _, d in ipairs(found) do
+      if d.pct and d.model and d.pct < 20 then out[#out + 1] = d end
+    end
+    return out
+  end)
   local out = {}
+  for _, d in ipairs(low) do
+    out[#out + 1] = (d.pct < 10 and "${color4}" or "${color3}") .. icon("\u{f0083}")
+      .. (" %s %d%%"):format(esc(cut(d.model, 16)), d.pct) .. "${color}"
+  end
   if updates > 0 then out[#out + 1] = icon("\u{f03d7}") .. (" %d update%s"):format(updates, updates > 1 and "s" or "") end
   if failed > 0 then
     out[#out + 1] = "${color4}" .. icon("\u{f0028}") .. (" %d failed unit%s"):format(failed, failed > 1 and "s" or "") .. "${color}"
