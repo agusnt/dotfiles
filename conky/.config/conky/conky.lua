@@ -78,21 +78,41 @@ function conky_pct(warn, crit, ...)
   return paint(("%d%%"):format(int(v)), alert(v, tonumber(warn), tonumber(crit)))
 end
 
+-- plugged: a charger is connected (a supply that is not a battery, nor a
+-- device's own like a mouse's, is online: the mains adapter or a USB-C one)
+local function plugged()
+  local p = io.popen("ls -1 /sys/class/power_supply 2>/dev/null")
+  if not p then return false end
+  local on = false
+  for s in p:lines() do
+    local dir = "/sys/class/power_supply/" .. s .. "/"
+    if read(dir .. "type") ~= "Battery" and read(dir .. "scope") ~= "Device" and read(dir .. "online") == "1" then
+      on = true
+    end
+  end
+  p:close()
+  return on
+end
+
 -- ${lua_parse battery BAT}: level, state and time left of a battery
 -- (/sys/class/power_supply/BAT); warns below 20 %, critical below 10 % when
--- discharging.
+-- discharging. A status the driver leaves as "Unknown" (thinkpad_acpi does
+-- between the charge thresholds) is read from the charger instead.
 function conky_battery(bat)
   local dir = "/sys/class/power_supply/" .. bat .. "/"
   local cap = num(dir .. "capacity")
   if not cap then return "-" end
   local status = read(dir .. "status") or "Unknown"
+  if status ~= "Charging" and status ~= "Discharging" and status ~= "Full" and status ~= "Not charging" then
+    status = plugged() and "Not charging" or "Discharging"
+  end
   local colour = status == "Discharging" and alert(cap, 20, 10, true) or ""
-  local left = conky_parse("${battery_time " .. bat .. "}")
   local text = paint(("%d%%"):format(int(cap)), colour)
   local what = ({ Charging = "charging", Discharging = "on battery", Full = "full",
-    ["Not charging"] = "plugged in" })[status] or status:lower()
-  if left ~= "" and status ~= "Full" and status ~= "Not charging" then
-    what = what .. " · " .. left
+    ["Not charging"] = "plugged in" })[status]
+  if status == "Charging" or status == "Discharging" then
+    local left = conky_parse("${battery_time " .. bat .. "}")
+    if left ~= "" and left ~= "unknown" then what = what .. " · " .. left end
   end
   return text .. "${color1}  " .. what .. "${color}"
 end
