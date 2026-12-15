@@ -11,8 +11,9 @@
 #   wallpaper     write and reload only what follows the wallpaper (below)
 # The generated files are not in git: install.sh runs `apply.sh generate`.
 #
-# sway (and with it the bar, the dashboard and layout-border.py), mako and wofi
-# take the Material Design 3 roles from the wallpaper, as conky does: when
+# sway (and with it the bar, the dashboard and layout-border.py), mako, wofi,
+# tmux and zsh take the Material Design 3 roles from the wallpaper, as conky
+# does: when
 # conky/colors.sh has written them with matugen to
 # ~/.local/state/colors/wallpaper.sh, they replace the palette's roles there.
 # The ANSI colours, and every other program, keep palette.sh.
@@ -261,11 +262,14 @@ render() {
   printf '%s\n' "$s" >"$2"
 }
 
-# generate_wallpaper: sway/colors.conf, mako and wofi again with the
-# wallpaper's roles; nothing when there are none (they keep the palette's)
+# generate_wallpaper: sway/colors.conf, tmux, zsh, mako and wofi again with
+# the wallpaper's roles; nothing when there are none (they keep the
+# palette's). Open shells pick theirs up before the next prompt (45-theme.zsh).
 generate_wallpaper() {
   load_wallpaper || return 0
   generate_sway
+  generate_tmux
+  generate_zsh
   render mako.config "$(pkgfile mako/config)"
   render wofi.css "$(pkgfile wofi/style.css)"
 }

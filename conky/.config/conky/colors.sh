@@ -6,8 +6,8 @@
 # that has the focus).
 #
 # The same roles go to ~/.local/state/colors/wallpaper.sh as `C_role=rrggbb`
-# for colors/apply.sh, which gives them to sway, its bar, mako and wofi and
-# reloads those (`apply.sh wallpaper`).
+# for colors/apply.sh, which gives them to sway, its bar, mako, wofi, tmux
+# and zsh and reloads those (`apply.sh wallpaper`).
 #
 # Usage: colors.sh [PICTURE] [-f]
 #   PICTURE   default ~/.cache/wallpaper/current (the picture of the day)
