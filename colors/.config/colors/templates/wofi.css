@@ -11,22 +11,25 @@
 @define-color selected #{{secondary_container}};
 @define-color on-selected #{{on_secondary_container}};
 @define-color accent #{{primary}};
-@define-color border #{{outline_variant}};
+@define-color border #{{primary}};
 
 * {
   font-family: "Roboto", "Lilex Nerd Font Mono", sans-serif;
   font-size: 15px;
 }
 
+/* The window itself stays transparent: its surface is a plain rectangle, and
+   GTK painted the corners outside a rounded window background black. The
+   sheet (colour, outline, corners) is the box inside it. */
 window {
-  background-color: @sheet;
-  border: 2px solid @border;
-  border-radius: 28px;
+  background-color: transparent;
 }
 
 #outer-box {
-  margin: 16px;
-  background-color: transparent;
+  padding: 16px;
+  background-color: @sheet;
+  border: 2px solid @border;
+  border-radius: 28px;
 }
 
 #input {
