@@ -1,0 +1,5 @@
+# Overrides /usr/share/dbus-1/services/org.freedesktop.FileManager1.service: the daemon is started with
+# the dark theme, so every window it opens is dark whoever asked for it
+[D-BUS Service]
+Name=org.freedesktop.FileManager1
+Exec=/usr/bin/env GTK_THEME=adw-gtk3-dark /usr/bin/thunar --daemon
