@@ -8,8 +8,8 @@
 #                 conky's colours and, from templates/, the GTK colours and the
 #                 mako, wofi and swaylock configs
 #   apply         generate, then reload
-#   reload        make the running sway, swaybar, mako, tmux and conky pick the
-#                 files up
+#   reload        make the running sway, swaybar, mako, tmux, foot and conky pick
+#                 the files up
 #   wallpaper     take the roles from PICTURE (default ~/.cache/wallpaper/current,
 #                 the picture of the day), then write and reload what follows
 #                 the wallpaper; nothing when they already come from that
@@ -17,12 +17,12 @@
 # The generated files are not in git: install.sh runs `apply.sh generate`.
 #
 # The wallpaper: sway (and with it the bar, the dashboard and
-# layout-border.py), tmux, zsh, mako, wofi and conky take the Material Design 3
+# layout-border.py), foot, tmux, zsh, mako, wofi and conky take the Material Design 3
 # roles (dark, tonal spot) that matugen (>= 4, `cargo install matugen`) finds
 # in the picture. sway/scripts/wallpaper.sh runs `apply.sh wallpaper` whenever
 # it shows one; the roles are kept in ~/.local/state/colors/wallpaper.sh.
 # Until then, or without matugen, they keep the palette's. The ANSI colours,
-# and foot, GTK, swaylock and Taskwarrior, always keep palette.sh.
+# and GTK, swaylock and Taskwarrior, always keep palette.sh.
 
 set -eu
 dir=$(dirname "$(readlink -f "$0")")
@@ -300,7 +300,6 @@ generate_conky() {
 
 # generate_fixed: the files that always come from the palette
 generate_fixed() {
-  generate_foot
   generate_task
   render gtk.css "$repo/gtk/.config/gtk-3.0/colors.css"
   render gtk.css "$repo/gtk/.config/gtk-4.0/colors.css"
@@ -313,6 +312,7 @@ generate_fixed() {
 generate_following() {
   load_wallpaper || true
   generate_sway
+  generate_foot
   generate_tmux
   generate_zsh
   generate_conky
@@ -347,11 +347,40 @@ wallpaper() {
   reload
 }
 
+# reload_foot: the colours of foot/colors.ini to every open foot window, as
+# escape sequences (OSC 10, 11, 17, 19 and 4, ended by BEL) written to the
+# terminal of each shell foot started: foot cannot reload its config, and the foot server keeps
+# the one it started with (term.sh gives new footclient windows the colours)
+reload_foot() {
+  local ini=$repo/foot/.config/foot/colors.ini seq= k v n pid child tty
+  [[ -r $ini ]] || return 0
+  while IFS='=' read -r k v; do
+    [[ $v =~ ^[0-9a-f]{6}$ ]] || continue
+    case $k in
+    foreground) n=10 ;;
+    background) n=11 ;;
+    selection-background) n=17 ;;
+    selection-foreground) n=19 ;;
+    regular[0-7]) n="4;${k#regular}" ;;
+    bright[0-7]) n="4;$((${k#bright} + 8))" ;;
+    *) continue ;;
+    esac
+    seq+=$'\e]'"$n;#$v"$'\a'
+  done <"$ini"
+  for pid in $(pgrep -x foot); do
+    for child in $(pgrep -P "$pid"); do
+      tty=$(readlink "/proc/$child/fd/0" 2>/dev/null) || continue
+      [[ $tty == /dev/pts/* && -w $tty ]] && printf %s "$seq" >"$tty" 2>/dev/null
+    done
+  done
+  return 0
+}
+
 # reload: running programs that can re-read their colours. A sway reload also
 # restarts swaybar and layout-border.py (exec_always); conky's panels are
 # started again by panels.sh (a reload of conky would move them to the output
-# that has the focus); foot, wofi, swaylock and task read theirs when they
-# start.
+# that has the focus); foot gets its colours sent (reload_foot); wofi,
+# swaylock and task read theirs when they start.
 reload() {
   if [[ -n ${SWAYSOCK:-} ]] && command -v swaymsg >/dev/null; then
     swaymsg reload >/dev/null || true
@@ -360,6 +389,7 @@ reload() {
   if command -v tmux >/dev/null && tmux info >/dev/null 2>&1; then
     tmux source-file ~/.tmux.conf >/dev/null 2>&1 || true
   fi
+  reload_foot
   if pgrep -x conky >/dev/null && [[ -x $repo/conky/.config/conky/panels.sh ]]; then
     "$repo/conky/.config/conky/panels.sh" || true
   fi
