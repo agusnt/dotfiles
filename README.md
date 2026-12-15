@@ -55,7 +55,7 @@ Before deleting a package from the repo, uninstall it (`./install.sh -D <package
 | `thunar` `gtk`                                       | file manager, GTK theme settings                                        |
 | `xdg-desktop-portal` `wireplumber` `wiremix`         | portals and audio                                                       |
 | `colors`                                             | gruvbox-material palette, templates and `apply.sh`, see below          |
-| `conky`                                              | system panel on the desktop, coloured from the wallpaper, see below     |
+| `conky`                                              | desktop panels (system, key bindings), coloured from the wallpaper, see below |
 | `usb`                                                | `usb-allow`: USB device tree, allow blocked devices once or always (`usbcore.authorized_default=2`); `usb-allow -h` |
 
 ## Colours
@@ -73,7 +73,7 @@ The generated files are not in git (`install.sh` writes them): `sway/colors.conf
 
 The exception is conky (`conky/.config/conky`), which takes its colours from the wallpaper instead: every time `wallpaper.sh` shows a picture it runs `conky/colors.sh`, which gets the Material 3 roles (dark, tonal spot) from it with matugen, writes them to `~/.local/state/conky/colors.lua` and makes conky reload. `colors.sh [PICTURE] [-f]` does it by hand.
 
-What the panel shows depends on the machine, checked when conky starts: clock, CPU (load per thread, temperature, top processes), memory, an amdgpu GPU, battery and Wi-Fi only where there are any, every mounted disk, the network, libvirt VMs, the most urgent Taskwarrior tasks and the caption of the picture of the day. The panel sits on a Material card: the `surface` role at 70 %, 16 px rounded corners and a 1 px `outline_variant` outline. On Wayland conky clears its window to transparent whatever its settings say and gives Lua no Cairo surface, so `conky/card.lua` builds the card out of bars, row by row at the corners (smoothed), sized to the text on each update.
+What the panel shows depends on the machine, checked when conky starts: clock, CPU (load per thread, temperature, top processes), memory, an amdgpu GPU, battery and Wi-Fi only where there are any, every mounted disk, the network, libvirt VMs, the most urgent Taskwarrior tasks and the caption of the picture of the day. A second panel at the top left (`keys.conf`) lists the everyday sway and tmux bindings, grouped and in short (the cheat sheet, `Super+w`, has them all); edit its lists when a binding changes. `Super+Shift+i` makes the windows over the panels transparent until it is pressed again or the focus changes (`sway/scripts/conky-peek.py`). Both panels sit on a Material card (`panel.lua`): the `surface` role at 70 %, 16 px rounded corners and a 1 px `outline_variant` outline. On Wayland conky clears its window to transparent whatever its settings say and gives Lua no Cairo surface, so `conky/card.lua` builds the card out of bars, row by row at the corners (smoothed), sized to the text on each update.
 
 ## After cloning
 

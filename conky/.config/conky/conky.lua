@@ -29,19 +29,29 @@ end
 function conky_full() return 100 end
 function conky_frac(w) return 100 / (tonumber(w) or 100) end
 
--- ${lua_parse card WIDTH RADIUS BORDER FILL LINE K X0 PAD}: the panel
--- background, drawn first: a rounded card WIDTH wide and as tall as the text
--- was in the last update (see card.lua). PAD is also kept for the helpers
--- below whose text spans several lines: each of their lines starts PAD in.
+-- ${lua_parse card WIDTH RADIUS BORDER FILL LINE K X0 PAD GAP_X GAP_Y ANCHOR
+-- NAME}: the panel background, drawn first: a rounded card WIDTH wide and as
+-- tall as the text was in the last update (see card.lua, panel.lua). PAD is
+-- also kept for the helpers below whose text spans several lines: each of
+-- their lines starts PAD in. The panel's place (ANCHOR: top_left or
+-- top_right, GAP_X and GAP_Y from that corner) and size go to
+-- $XDG_RUNTIME_DIR/conky-panel-NAME whenever they change, for
+-- sway/scripts/conky-peek.py.
 local card = dofile(debug.getinfo(1, "S").source:match("^@(.*/)") .. "card.lua")
-local INDENT, ALIGNR = "", "${alignr}"
-function conky_card(width, radius, border, fill, line, k, x0, pad)
+local INDENT, ALIGNR, geometry = "", "${alignr}", nil
+function conky_card(width, radius, border, fill, line, k, x0, pad, gap_x, gap_y, anchor, name)
   INDENT = "${offset " .. (tonumber(pad) or 0) .. "}"
   ALIGNR = "${alignr " .. (tonumber(pad) or 0) .. "}"
   local th = conky_window and conky_window.text_height or 0
   if th <= 0 then return "" end
-  return card.text(tonumber(width), math.floor(th), tonumber(radius), tonumber(border),
-    fill, line, tonumber(k), tonumber(x0))
+  local w, h = tonumber(width), math.floor(th)
+  local g = ("%s %d %d %d %d\n"):format(anchor, tonumber(gap_x) or 0, tonumber(gap_y) or 0, w, h)
+  local run = os.getenv("XDG_RUNTIME_DIR")
+  if g ~= geometry and run and name and name:match("^[%w_-]+$") then
+    local f = io.open(run .. "/conky-panel-" .. name, "w")
+    if f then f:write(g); f:close(); geometry = g end
+  end
+  return card.text(w, h, tonumber(radius), tonumber(border), fill, line, tonumber(k), tonumber(x0))
 end
 
 local function paint(text, colour) return colour == "" and text or colour .. text .. "${color}" end
