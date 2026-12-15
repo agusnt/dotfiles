@@ -1,9 +1,9 @@
 #!/usr/bin/python3
-"""Zen mode: the lone window of the workspace, centred at half the width.
+"""Zen mode: the lone window of the workspace, centred at two thirds of the width.
 
 Like zen mode in tmux (.tmux/zen.sh) or Neovim: with a single tiled window
-on the focused workspace, it floats in the middle of the workspace, half as
-wide and as tall as it (the bar stays clear). Run again to put it back in
+on the focused workspace, it floats in the middle of the workspace, two thirds
+as wide and as tall as it (the bar stays clear). Run again to put it back in
 the tiling. It also goes back on its own as soon as the workspace stops
 having that one window: another window opens or is moved there, or this one
 is closed, moved away or made tiled by hand.
@@ -27,7 +27,7 @@ import i3ipc
 
 RUN = os.environ.get('XDG_RUNTIME_DIR', '/tmp')
 MARK = '_zen'
-WIDTH = 0.5  # of the workspace
+WIDTH = 0.66  # of the workspace
 MARGIN = 12  # px above and below the window, inside the workspace
 
 
