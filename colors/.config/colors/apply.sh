@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 # Generate every colour file from the palette (palette.sh: gruvbox-material
 # under the Material Design 3 role names, plus the terminal's ANSI colours).
-# Usage: apply.sh [generate | apply | reload]
+# Usage: apply.sh [generate | apply | reload | wallpaper]
 #   generate      (default) write sway/colors.conf, foot/colors.ini,
 #                 tmux/colors.conf, the Taskwarrior theme, the zsh palette and,
 #                 from templates/, the GTK colours and the mako, wofi and
 #                 swaylock configs
 #   apply         generate, then reload
 #   reload        make the running sway, swaybar, mako and tmux pick the files up
+#   wallpaper     write and reload only what follows the wallpaper (below)
 # The generated files are not in git: install.sh runs `apply.sh generate`.
+#
+# sway (and with it the bar, the dashboard and layout-border.py), mako and wofi
+# take the Material Design 3 roles from the wallpaper, as conky does: when
+# conky/colors.sh has written them with matugen to
+# ~/.local/state/colors/wallpaper.sh, they replace the palette's roles there.
+# The ANSI colours, and every other program, keep palette.sh.
 
 set -eu
 dir=$(dirname "$(readlink -f "$0")")
@@ -25,6 +32,23 @@ pkgfile() {
 load() {
   . "$dir/palette.sh"
   mapfile -t names < <(compgen -A variable C_ | sort)
+}
+
+# The wallpaper's roles (conky/colors.sh): lines `C_role=rrggbb`
+WALLPAPER=${XDG_STATE_HOME:-$HOME/.local/state}/colors/wallpaper.sh
+
+# load_wallpaper: the wallpaper's roles over the palette's (only names the
+# palette has, so the generated files keep the same entries). The file is read,
+# not sourced. Fails when there is none.
+load_wallpaper() {
+  [[ -r $WALLPAPER ]] || return 1
+  local line n
+  while IFS= read -r line; do
+    [[ $line =~ ^(C_[a-z_]+)=([0-9a-f]{6})$ ]] || continue
+    n=${BASH_REMATCH[1]}
+    [[ -v $n ]] && printf -v "$n" %s "${BASH_REMATCH[2]}"
+  done <"$WALLPAPER"
+  return 0
 }
 
 # header: first line of every file written from the palette
@@ -237,6 +261,15 @@ render() {
   printf '%s\n' "$s" >"$2"
 }
 
+# generate_wallpaper: sway/colors.conf, mako and wofi again with the
+# wallpaper's roles; nothing when there are none (they keep the palette's)
+generate_wallpaper() {
+  load_wallpaper || return 0
+  generate_sway
+  render mako.config "$(pkgfile mako/config)"
+  render wofi.css "$(pkgfile wofi/style.css)"
+}
+
 generate() {
   load
   generate_sway
@@ -249,6 +282,7 @@ generate() {
   render mako.config "$(pkgfile mako/config)"
   render wofi.css "$(pkgfile wofi/style.css)"
   render swaylock.config "$(pkgfile swaylock/config)"
+  generate_wallpaper
 }
 
 # reload: running programs that can re-read their colours. A sway reload also
@@ -268,5 +302,6 @@ case ${1:-generate} in
 generate) generate ;;
 apply) generate; reload ;;
 reload) reload ;;
-*) sed -n '5,11p' "$0" | sed 's/^# \?//' >&2; exit 1 ;;
+wallpaper) load; generate_wallpaper; reload ;;
+*) sed -n '5,12p' "$0" | sed 's/^# \?//' >&2; exit 1 ;;
 esac

@@ -9,6 +9,10 @@
 # foot/colors.ini, tmux/colors.conf, the Taskwarrior theme, the zsh palette, the
 # GTK colours and, from templates/, the mako, wofi and swaylock configs. Do not
 # edit those. nvim uses the gruvbox-material plugin itself.
+#
+# sway (with its bar), mako and wofi take the roles below from the wallpaper
+# instead when matugen has given them (conky/colors.sh; see apply.sh): there
+# these are the defaults until then.
 
 # --- gruvbox-material, dark medium --------------------------------------------
 #   bg_dim 1b1b1b  bg0 282828  bg1 32302f  bg_current_word 3c3836  bg3 45403d
