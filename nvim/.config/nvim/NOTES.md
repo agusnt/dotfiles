@@ -1,6 +1,21 @@
-# Configuration notes (Neovim 0.12)
+# Configuration notes (Neovim 0.13)
 
-## Deprecation cleanup
+## Neovim 0.13 update
+
+Not yet tested on 0.13: run `:checkhealth vim.deprecated` after the first start.
+
+- `config/autocmds.lua`: `vim.hl.on_yank()` (deprecated) → `vim.hl.hl_op()`, on `TextYankPost` and `TextPutPost`.
+  The `checktime` autocmd is gone: 'autoread' (on by default) now uses filesystem watchers.
+- `buffer` → `buf` in autocmd API calls (`init.lua`, `plugins/neorg.lua`); `vim.keymap.set` keeps `buffer`.
+- `init.lua`: the zip plugin is now `runtime/plugin/zip.lua`, disabled with `loaded_nvim_zip_plugin`.
+- `plugins/pack.lua`: `:PackUpdate` removed in favour of the built-in `:packupdate`.
+- `noice.nvim` and `nui.nvim` → built-in ui2 (`config/vim.lua`). The cmdline is back at the bottom (no centered
+  popup or icons); messages show in an ephemeral window; `<leader>fn` runs `:messages` (pager). Search count and
+  "written" moved out of messages: `shortmess+=WS`, `searchcount` in lualine. Run `:PackClean` to remove both plugins.
+- Default changes to keep in mind: `Q` adds multicursors (no longer replays a register), `ZR` runs `:restart`,
+  Ex mode is `:exmode` / `1q:` (not `gQ`).
+
+## Deprecation cleanup (0.12)
 
 Tested with Neovim 0.12.0: `:checkhealth vim.deprecated` reports no warnings.
 
@@ -37,10 +52,10 @@ No AI completion is configured at the moment. Options considered: Neovim 0.12's 
 
 - `nvim-treesitter-textobjects` (`af if ac ic aa ia ab ib al il`, `]f [f ]a [a`, `<leader>cs/cS` swap) and `nvim-treesitter-context` (`[x`).
 - `nvim-ufo` folds (`zR zM zp`), `substitute.nvim` (`<leader>s*` replace, `<leader>e*` exchange; `s`/`S` are Leap).
-- `neogit` (`<leader>gg`), `dropbar.nvim` (`<leader>;`), `noice.nvim` (`<leader>fn` history).
+- `neogit` (`<leader>gg`), `dropbar.nvim` (`<leader>;`).
 - `lazydev.nvim` (Neovim API for lua_ls + blink source), `inc-rename.nvim` (`<F2>`).
 - `rustaceanvim` starts rust-analyzer itself: `rust_analyzer` is not in `config/servers.lua`, only installed by Mason; settings in `vim.g.rustaceanvim` (`config/vim.lua`, so they exist before the first Rust buffer).
-- `:PackUpdate` updates everything, `:PackClean` removes installed plugins that are no longer in `plugins/pack.lua`.
+- `:packupdate` (built-in) updates everything, `:PackClean` removes installed plugins that are no longer in `plugins/pack.lua`.
 
 ## Pending / untouched
 

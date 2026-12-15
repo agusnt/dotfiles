@@ -1,7 +1,7 @@
 vim.loader.enable()           -- Cache compiled Lua modules
 
 -- Built-in plugins that are not used (oil replaces netrw)
-for _, name in ipairs({ 'gzip', 'tarPlugin', 'zipPlugin', 'tohtml', 'tutor', 'netrwPlugin', 'netrwSettings' }) do
+for _, name in ipairs({ 'gzip', 'tarPlugin', 'nvim_zip_plugin', 'tohtml', 'tutor', 'netrwPlugin', 'netrwSettings' }) do
   vim.g['loaded_' .. name] = 1
 end
 
@@ -43,7 +43,7 @@ vim.api.nvim_create_autocmd('FileType', {
     load_neorg()
     vim.schedule(function()
       if vim.api.nvim_buf_is_valid(ev.buf) then
-        vim.api.nvim_exec_autocmds('FileType', { buffer = ev.buf, modeline = false })
+        vim.api.nvim_exec_autocmds('FileType', { buf = ev.buf, modeline = false })
       end
     end)
   end,

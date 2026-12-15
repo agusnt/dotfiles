@@ -96,10 +96,8 @@ vim.pack.add({
   { src = 'https://github.com/gbprod/substitute.nvim' },
   -- Git client
   { src = 'https://github.com/NeogitOrg/neogit' },
-  -- Breadcrumbs, input/select UI, messages and cmdline
+  -- Breadcrumbs (messages and cmdline: built-in ui2, config/vim.lua)
   { src = 'https://github.com/Bekaboo/dropbar.nvim' },
-  { src = 'https://github.com/MunifTanjim/nui.nvim' },
-  { src = 'https://github.com/folke/noice.nvim' },
   -- Lua LSP for the Neovim API
   { src = 'https://github.com/folke/lazydev.nvim' },
   -- Rust (configures rust-analyzer itself)
@@ -115,10 +113,9 @@ local lazy_specs = {
 }
 vim.pack.add(lazy_specs, { load = false })
 
--- Update every plugin (opens a confirmation buffer)
-vim.api.nvim_create_user_command('PackUpdate', function() vim.pack.update() end, {})
-
--- Remove plugins that are installed but no longer listed above
+-- Update with the built-in :packupdate (confirmation buffer; ! skips it).
+-- Remove plugins that are installed but no longer listed above. Not :packdel ++all:
+-- it would also delete the lazy plugins, which stay inactive until their packadd
 vim.api.nvim_create_user_command('PackClean', function()
   local keep = {} -- Lazy plugins are inactive until their packadd
   for _, spec in ipairs(lazy_specs) do keep[vim.fn.fnamemodify(spec.src, ':t')] = true end

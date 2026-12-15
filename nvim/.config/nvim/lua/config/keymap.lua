@@ -30,7 +30,7 @@ map("n", "<leader>mr", "<cmd>RenderMarkdown buf_toggle<CR>", silent) -- Toggle t
 map("n", "<leader>gp", "<cmd>Gitsigns preview_hunk<CR>", silent) -- Preview the git hunk
 map("n", "<leader>gb", "<cmd>Gitsigns blame_line<CR>", silent)   -- Git blame of the line
 map("n", "<leader>;", function() require('dropbar.api').pick() end, silent) -- Pick a breadcrumb (file / symbol)
-map("n", "<leader>fn", "<cmd>Noice<CR>", silent)                  -- Message history
+map("n", "<leader>fn", "<cmd>messages<CR>", silent)               -- Message history
 map("n", "[x", function() require('treesitter-context').go_to_context(vim.v.count1) end, silent) -- Jump to the context (function header)
 
 -- Telescope

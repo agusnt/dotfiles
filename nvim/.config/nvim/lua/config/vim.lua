@@ -25,6 +25,11 @@ vim.o.confirm    = true     -- Ask instead of failing on unsaved changes
 vim.o.timeoutlen = 300      -- Faster which-key and mapping sequences
 vim.o.winborder  = "rounded" -- Border on every floating window
 
+-- Messages and cmdline: built-in ui2 (Neovim 0.13, experimental; replaces noice.nvim).
+-- Messages go to a small window that disappears on its own; :messages opens the pager.
+require('vim._core.ui2').enable({ msg = { targets = 'msg' } })
+vim.o.shortmess = vim.o.shortmess .. 'WS' -- No "written" message; search count is in lualine
+
 -- Encode and spell
 vim.o.spelllang = "en"
 vim.o.spell     = false

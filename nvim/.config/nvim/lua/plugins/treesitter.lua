@@ -14,7 +14,7 @@ require("arborist").setup({
     "norg_meta",
     "lua", "vim", "vimdoc", "query", "markdown", "markdown_inline",
     "c", "cpp", "python", "bash", "rust", "json", "cmake", "dockerfile",
-    "regex", -- Highlight of the search cmdline in noice
+    "regex", -- Regex injections (strings in Python, Lua patterns...)
   },
   concurrency = 4,           -- Parallel parser builds
   install_popular = false,   -- Only install the list above

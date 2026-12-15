@@ -37,7 +37,7 @@ require('lualine').setup({
     lualine_a = { 'mode' },
     lualine_b = { 'branch', 'diff', 'diagnostics' },
     lualine_c = { 'filename' },
-    lualine_x = { recording, lsp_clients, encoding, fileformat, 'filetype' },
+    lualine_x = { 'searchcount', recording, lsp_clients, encoding, fileformat, 'filetype' },
     lualine_y = { 'progress' },
     lualine_z = { 'location' }
   },

@@ -6,7 +6,7 @@
 local group = vim.api.nvim_create_augroup('UserAutocmds', { clear = true })
 local function au(event, opts) opts.group = group; vim.api.nvim_create_autocmd(event, opts) end
 
-au('TextYankPost', { callback = function() vim.hl.on_yank() end }) -- Flash the yanked text
+au({ 'TextYankPost', 'TextPutPost' }, { callback = function() vim.hl.hl_op() end }) -- Flash the yanked or pasted text
 
 au('BufReadPost', { -- Back to the last cursor position
   callback = function(ev)
@@ -24,12 +24,6 @@ au('BufWritePre', { -- Trim trailing whitespace (markdown uses it for line break
     vim.cmd([[keeppatterns %s/\s\+$//e]])
     vim.fn.winrestview(view)
   end,
-})
-
--- Reload files changed outside nvim (git checkout, formatters, other programs)
-vim.o.autoread = true
-au({ 'FocusGained', 'BufEnter', 'CursorHold' }, {
-  callback = function() if vim.fn.getcmdwintype() == '' then vim.cmd.checktime() end end,
 })
 
 au('VimResized', { callback = function() vim.cmd.wincmd('=') end }) -- Keep splits even

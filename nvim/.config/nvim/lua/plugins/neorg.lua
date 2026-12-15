@@ -72,7 +72,7 @@ vim.api.nvim_create_autocmd("FileType", {
     set_spelllang(ev.buf)
     vim.api.nvim_create_autocmd({ "BufWritePost", "InsertLeave" }, {
       group = spell_group,
-      buffer = ev.buf,
+      buf = ev.buf,
       callback = function() set_spelllang(ev.buf) end,
     })
   end,
