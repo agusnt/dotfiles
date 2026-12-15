@@ -1,0 +1,16 @@
+{
+  "manifest_version": 2,
+  "name": "Wallpaper colours",
+  "version": "1.0",
+  "description": "The desktop's colours (colors/apply.sh, from the wallpaper) as the theme, changed while running.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "wallpaper-colors@dotfiles",
+      "strict_min_version": "128.0"
+    }
+  },
+  "permissions": ["theme", "nativeMessaging"],
+  "background": {
+    "scripts": ["background.js"]
+  }
+}

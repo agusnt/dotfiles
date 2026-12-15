@@ -5,8 +5,9 @@
 # Usage: apply.sh [generate | apply | reload | wallpaper [PICTURE] [-f]]
 #   generate      (default) write sway/colors.conf, foot/colors.ini,
 #                 tmux/colors.conf, the Taskwarrior theme, the zsh palette,
-#                 conky's colours and, from templates/, the GTK colours and the
-#                 mako, wofi and swaylock configs
+#                 conky's colours and, from templates/, the GTK colours, the
+#                 mako, wofi and swaylock configs and the Firefox and
+#                 Thunderbird theme (mozilla/theme.json)
 #   apply         generate, then reload
 #   reload        make the running sway, swaybar, mako, tmux, foot, Thunar and
 #                 conky pick the files up
@@ -312,6 +313,7 @@ generate() {
   render mako.config "$(pkgfile mako/config)"
   render wofi.css "$(pkgfile wofi/style.css)"
   render swaylock.config "$(pkgfile swaylock/config)"
+  render mozilla.json "$dir/mozilla/theme.json" # Firefox, Thunderbird: mozilla/install.sh
 }
 
 # wallpaper [PICTURE] [-f]: see the usage above
@@ -393,5 +395,5 @@ generate) generate ;;
 apply) generate; reload ;;
 reload) reload ;;
 wallpaper) shift; wallpaper "$@" ;;
-*) sed -n '5,16p' "$0" | sed 's/^# \?//' >&2; exit 1 ;;
+*) sed -n '5,17p' "$0" | sed 's/^# \?//' >&2; exit 1 ;;
 esac

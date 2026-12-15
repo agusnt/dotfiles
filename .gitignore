@@ -44,3 +44,4 @@ gtk/.config/gtk-3.0/colors.css
 gtk/.config/gtk-4.0/colors.css
 zsh/.config/zsh/05-colors.zsh
 conky/.config/conky/colors.lua
+colors/.config/colors/mozilla/theme.json
