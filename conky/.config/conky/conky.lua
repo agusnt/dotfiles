@@ -68,6 +68,8 @@ function conky_card(width, radius, border, fill, line, k, x0, pad, gap_x, gap_y,
   return card.text(w, h, tonumber(radius), tonumber(border), fill, line, tonumber(k), tonumber(x0))
 end
 
+local function icon(glyph) return "${font Lilex Nerd Font Propo:size=11}" .. glyph .. "${font}" end
+
 local function paint(text, colour) return colour == "" and text or colour .. text .. "${color}" end
 
 -- ${lua_parse pct WARN CRIT VAR [ARGS]}: a conky percentage (${VAR ARGS}) as
@@ -141,55 +143,99 @@ function conky_temp(name, n, warn, crit)
   return paint(("%d°C"):format(int(t)), alert(t, tonumber(warn), tonumber(crit)))
 end
 
--- ${lua_parse fan DRIVER N}: fan N of a hwmon driver in rpm
-function conky_fan(name, n)
-  local dir = hwmon(name)
-  local r = dir and num(dir .. "/fan" .. n .. "_input")
-  return r and ("%d rpm"):format(int(r)) or "-"
-end
-
--- ${lua_parse gpu CARD}: load and VRAM of an amdgpu card (cardN)
-local function gib(bytes) return ("%.1f"):format(bytes / 2 ^ 30) end
-function conky_gpu(card)
-  local dev = "/sys/class/drm/" .. card .. "/device/"
-  local busy = num(dev .. "gpu_busy_percent")
-  local used, total = num(dev .. "mem_info_vram_used"), num(dev .. "mem_info_vram_total")
-  local s = busy and paint(("%d%%"):format(int(busy)), alert(busy, 80, 95)) or "-"
-  if used and total and total > 0 then
-    s = s .. "${color1}   VRAM ${color}" .. paint(gib(used) .. "/" .. gib(total) .. " GiB",
-      alert(100 * used / total, 85, 95))
-  end
-  return s
-end
-
--- ${lua_parse cores}: one cell per CPU thread, two rows, its height and colour
--- following its load; idle threads in the outline colour.
-local ncpu
+-- ${lua_parse cores}: the load of every CPU thread as a cell (▁ to █) in the
+-- accent colour (idle ones in the outline colour, color6, busy ones warn), laid out
+-- by the CPU's topology (topology() below): the threads of one core
+-- together, a space between cores, a row for each kind of core or L3 cache,
+-- at most 8 cores a row. Each row ends with its average load.
 local cells = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" }
-function conky_cores()
-  if not ncpu then
-    ncpu = 0
-    for line in io.lines("/proc/stat") do
-      if line:match("^cpu%d") then ncpu = ncpu + 1 end
-    end
+local rows
+
+-- "0-3,8" -> { 0, 1, 2, 3, 8 }
+local function ranges(s)
+  local t = {}
+  for a, b in (s or ""):gmatch("(%d+)%-?(%d*)") do
+    for i = tonumber(a), tonumber(b ~= "" and b or a) do t[#t + 1] = i end
   end
-  local per_row = ncpu > 16 and math.ceil(ncpu / 2) or ncpu
-  local out = {}
-  for i = 1, ncpu do
-    local v = tonumber(conky_parse("${cpu cpu" .. i .. "}")) or 0
-    local glyph = cells[math.min(#cells, 1 + math.floor(v * #cells / 100))]
-    local colour = v < 5 and "${color5}" or (alert(v, 75, 95) ~= "" and alert(v, 75, 95) or "${color2}")
-    out[#out + 1] = colour .. glyph .. "${color}"
-    if i % per_row == 0 and i < ncpu then
-      out[#out + 1] = "\n" .. INDENT
-    elseif i < ncpu then
-      out[#out + 1] = " "
-    end
-  end
-  return table.concat(out)
+  return t
 end
 
--- Cached output of slow commands (Taskwarrior, libvirt): run at most every
+-- sysfs root: CONKY_SYSFS points it at a made-up tree, to try other CPUs
+local SYS = os.getenv("CONKY_SYSFS") or "/sys"
+local unpack = table.unpack or unpack
+
+-- rows of cores: { name, cores = { {cpu, cpu}, ... } }. A hybrid Intel CPU
+-- has a row for its performance cores (P) and one for its efficient ones (E,
+-- listed in cpu_atom); any other, AMD included, a row for each group of cores
+-- sharing an L3 cache (a CCD or CCX: two on a Ryzen 9 7950X, the Zen 5 and
+-- the Zen 5c cores of a Ryzen AI apart), numbered when there are several.
+local function topology()
+  local cpu = SYS .. "/devices/system/cpu/cpu"
+  local atom = {}
+  for _, i in ipairs(ranges(read(SYS .. "/devices/cpu_atom/cpus"))) do atom[i] = true end
+  local hybrid = next(atom) ~= nil
+  local groups, byname, seen = {}, {}, {}
+  for _, n in ipairs(ranges(read(SYS .. "/devices/system/cpu/online"))) do
+    local core = read(cpu .. n .. "/topology/core_cpus_list")
+      or read(cpu .. n .. "/topology/thread_siblings_list") or tostring(n)
+    if not seen[core] then
+      seen[core] = true
+      local name = hybrid and (atom[n] and "E" or "P") or (read(cpu .. n .. "/cache/index3/shared_cpu_list") or "")
+      local g = byname[name]
+      if not g then
+        g = { name = name, cores = {} }
+        byname[name], groups[#groups + 1] = g, g
+      end
+      local c = ranges(core)
+      table.sort(c)
+      table.insert(g.cores, c)
+    end
+  end
+  if hybrid then
+    table.sort(groups, function(a, b) return a.name > b.name end) -- P before E
+  else
+    for i, g in ipairs(groups) do g.name = #groups > 1 and tostring(i) or "" end
+  end
+  local out = {}
+  for _, g in ipairs(groups) do
+    for i = 1, #g.cores, 8 do
+      out[#out + 1] = { name = i == 1 and g.name or "", cores = { unpack(g.cores, i, math.min(#g.cores, i + 7)) } }
+    end
+  end
+  return out
+end
+
+function conky_cores()
+  rows = rows or topology()
+  local named = false
+  for _, r in ipairs(rows) do named = named or r.name ~= "" end
+  local out = {}
+  for _, r in ipairs(rows) do
+    local groups, sum, n = {}, 0, 0
+    for _, core in ipairs(r.cores) do
+      local g = {}
+      for _, cpu in ipairs(core) do
+        -- conky counts from 1 (cpu0 is the whole CPU)
+        local v = tonumber(conky_parse("${cpu cpu" .. (cpu + 1) .. "}")) or 0
+        sum, n = sum + v, n + 1
+        local glyph = cells[math.min(#cells, 1 + math.floor(v * #cells / 100))]
+        local colour = v < 5 and "${color6}" or (alert(v, 75, 95) ~= "" and alert(v, 75, 95) or "${color2}")
+        g[#g + 1] = colour .. glyph
+      end
+      groups[#groups + 1] = table.concat(g)
+    end
+    local avg = n > 0 and sum / n or 0
+    -- all in the panel's font: a bigger one for the cells would not share
+    -- the baseline of the label and the average (conky tops the text of a
+    -- line, and ignores a voffset in the middle of one)
+    out[#out + 1] = (named and ("${color1}" .. (r.name ~= "" and r.name or " ") .. "${color}  ") or "")
+      .. table.concat(groups, " ") .. "${color}"
+      .. ALIGNR .. "${color1}" .. paint(("%d%%"):format(int(avg)), alert(avg, 80, 95)) .. "${color}"
+  end
+  return table.concat(out, "\n" .. INDENT)
+end
+
+-- Cached output of slow commands (Taskwarrior, libvirt, apt...): run at most every
 -- TTL seconds.
 local cache = {}
 local function cached(key, ttl, fn)
@@ -220,6 +266,12 @@ local function utc(stamp)
   return t + os.difftime(now, os.time(os.date("!*t", now)))
 end
 
+-- s cut to WIDTH characters, with an ellipsis
+local function cut(s, width)
+  if utf8.len(s) and utf8.len(s) > width then return s:sub(1, utf8.offset(s, width) - 1) .. "…" end
+  return s
+end
+
 local function relative(secs)
   local a, sign = math.abs(secs), secs < 0 and "-" or ""
   if a < 3600 then return sign .. math.floor(a / 60) .. "min" end
@@ -228,29 +280,42 @@ local function relative(secs)
   return sign .. math.floor(a / 604800) .. "w"
 end
 
--- ${lua_parse tasks N WIDTH}: the N most urgent pending tasks, due date first;
--- overdue in the error colour, due within a day in the tertiary one.
+-- ${lua_parse tasks N WIDTH}: the N most urgent pending tasks, each with its
+-- project first (dimmed, in a column, a rule after it) and when it is due at
+-- the right; overdue in the error colour, due within
+-- a day in the tertiary one. WIDTH counts the description and the project.
 function conky_tasks(n, width)
   n, width = tonumber(n) or 5, tonumber(width) or 40
   return cached("tasks", 60, function()
     local rows = lines("task rc.verbose=nothing rc.hooks=off rc.gc=off status:pending export"
-      .. " | jq -r 'sort_by(-.urgency) | .[:" .. n .. "][] | [(.due // \"\"), .description] | @tsv'")
+      .. " | jq -r 'sort_by(-.urgency) | .[:" .. n .. "][] | [(.due // \"\"), (.project // \"\"), .description] | @tsv'")
     if #rows == 0 then return "${color1}nothing pending${color}" end
-    local out = {}
+    -- the project in a column of its own, as wide as the longest one and
+    -- closed by a vertical rule: its last part (phd.paper: paper), up to 12
+    -- characters
+    local parsed, pw = {}, 0
     for _, row in ipairs(rows) do
-      local due, desc = row:match("^([^\t]*)\t(.*)$")
+      local due, project, desc = row:match("^([^\t]*)\t([^\t]*)\t(.*)$")
       if desc then
-        if utf8.len(desc) and utf8.len(desc) > width then
-          desc = desc:sub(1, utf8.offset(desc, width) - 1) .. "…"
-        end
-        desc = esc(desc)
-        local t, when = due ~= "" and utc(due), ""
-        if t then
-          local left = os.difftime(t, os.time())
-          when = paint(relative(left), alert(-left, -86400, 0))
-        end
-        out[#out + 1] = desc .. ALIGNR .. when
+        project = cut(project:match("([^.]+)$") or "", 12)
+        pw = math.max(pw, utf8.len(project) or #project)
+        parsed[#parsed + 1] = { due = due, project = project, desc = desc }
       end
+    end
+    local out = {}
+    for _, r in ipairs(parsed) do
+      local col = ""
+      if pw > 0 then
+        col = "${color1}" .. esc(r.project) .. (" "):rep(pw - (utf8.len(r.project) or #r.project) + 1)
+          .. "│${color} "
+      end
+      local desc = esc(cut(r.desc, math.max(8, width - (pw > 0 and pw + 3 or 0))))
+      local t, when = r.due ~= "" and utc(r.due), ""
+      if t then
+        local left = os.difftime(t, os.time())
+        when = paint(relative(left), alert(-left, -86400, 0))
+      end
+      out[#out + 1] = col .. desc .. ALIGNR .. when
     end
     return table.concat(out, "\n" .. INDENT)
   end)
@@ -284,4 +349,114 @@ function conky_caption(width)
     end
     return esc(title)
   end)
+end
+
+-- ${lua_parse status}: what needs doing, empty when nothing does: package updates (apt, looked at every hour), failed systemd
+-- units (the system's and the user's) and a reboot pending (Debian's
+-- /run/reboot-required, or a newer kernel installed than the one running).
+function conky_status()
+  local updates = cached("updates", 3600, function()
+    if os.execute("command -v apt-get >/dev/null") ~= true then return 0 end
+    return #lines("apt-get -s -qq -o Debug::NoLocking=1 dist-upgrade | grep '^Inst '")
+  end)
+  local failed = cached("failed", 60, function()
+    return #lines("systemctl --failed --no-legend --plain") + #lines("systemctl --user --failed --no-legend --plain")
+  end)
+  local reboot = cached("reboot", 300, function()
+    if read("/run/reboot-required") then return true end
+    local newest = lines("ls -1 /boot | sed -n 's/^vmlinuz-//p' | sort -V | tail -1")[1]
+    local running = lines("uname -r")[1]
+    return newest ~= nil and running ~= nil and newest ~= running
+  end)
+  local out = {}
+  if updates > 0 then out[#out + 1] = icon("\u{f03d7}") .. (" %d update%s"):format(updates, updates > 1 and "s" or "") end
+  if failed > 0 then
+    out[#out + 1] = "${color4}" .. icon("\u{f0028}") .. (" %d failed unit%s"):format(failed, failed > 1 and "s" or "") .. "${color}"
+  end
+  if reboot then out[#out + 1] = "${color3}" .. icon("\u{f0709}") .. " reboot needed${color}" end
+  return table.concat(out, "   ")
+end
+
+-- What is playing, from the MPRIS players (playerctl): Firefox with YouTube
+-- Music, Spotify, mpv... The first one playing, looked at once per update.
+local function playing()
+  return cached("music", 1, function()
+    for _, l in ipairs(lines("playerctl -a metadata --format"
+      .. " '{{status}}\t{{playerName}}\t{{artist}}\t{{title}}\t{{position}}\t{{mpris:length}}'")) do
+      local st, player, artist, title, pos, len = l:match("^(%w+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(%d*)\t(%d*)$")
+      if st == "Playing" then
+        return { player = player, artist = artist, title = title, pos = tonumber(pos), len = tonumber(len) }
+      end
+    end
+    return false
+  end)
+end
+
+-- ${lua_parse playing}: 1 while something plays (for ${if_match})
+function conky_playing() return playing() and "1" or "0" end
+
+-- ${lua_parse music WHAT [WIDTH]}: the player's name (WHAT player), the
+-- track (track: title, and artist on a second line), or its time (time:
+-- position / length)
+function conky_music(what, width)
+  local m = playing()
+  if not m then return "" end
+  width = tonumber(width) or 40
+  if what == "player" then return esc(m.player:gsub("^%l", string.upper)) end
+  if what == "time" then
+    local function mmss(us) local secs = math.floor(us / 1000000)
+      return ("%d:%02d"):format(math.floor(secs / 60), secs % 60) end
+    if not (m.pos and m.len and m.len > 0) then return "" end
+    return mmss(m.pos) .. " / " .. mmss(m.len)
+  end
+  local s = esc(cut(m.title, width))
+  if m.artist ~= "" then s = s .. "\n" .. INDENT .. "${color1}" .. esc(cut(m.artist, width)) .. "${color}" end
+  return s
+end
+
+-- ${lua_bar H,W music_pos}: how far into the track
+function conky_music_pos()
+  local m = playing()
+  if not (m and m.pos and m.len and m.len > 0) then return 0 end
+  return math.min(100, 100 * m.pos / m.len)
+end
+
+-- ${lua_parse events N WIDTH DAYS [SKIP...]}: the next N events of
+-- Thunderbird's calendars within DAYS days (calendar.py, read every 5 min),
+-- calendars named SKIP left out. Starting within 15 minutes or going on: in
+-- the tertiary colour.
+local CALENDAR = debug.getinfo(1, "S").source:match("^@(.*/)") .. "calendar.py"
+function conky_events(n, width, days, ...)
+  n, width, days = tonumber(n) or 5, tonumber(width) or 34, tonumber(days) or 7
+  local skip = ""
+  for _, name in ipairs({ ... }) do
+    if name:match("^[%w_-]+$") then skip = skip .. " --skip " .. name end
+  end
+  local rows = cached("events", 300, function()
+    return lines("python3 -I " .. CALENDAR .. " --days " .. days .. " --max " .. n .. skip)
+  end)
+  if #rows == 0 then return "${color1}nothing in the next " .. days .. " days${color}" end
+  local now = os.time()
+  local today = os.date("%Y%m%d", now)
+  local tomorrow = os.date("%Y%m%d", now + 86400)
+  local out = {}
+  for _, row in ipairs(rows) do
+    local s, e, allday, title = row:match("^(%d+)\t(%d+)\t(%d)\t(.*)$")
+    s, e = tonumber(s), tonumber(e)
+    if s and e > now then
+      local day = os.date("%Y%m%d", s)
+      local when = day == today and "today" or day == tomorrow and "tomorrow" or os.date("%a %d", s)
+      local colour = ""
+      if allday == "1" then
+        if s <= now then when = "today" end
+      elseif s <= now then
+        when, colour = "now", "${color3}"
+      else
+        when = (day == today and "" or when .. " ") .. os.date("%H:%M", s)
+        if s - now <= 900 then colour = "${color3}" end
+      end
+      out[#out + 1] = esc(cut(title, width)) .. ALIGNR .. paint(when, colour)
+    end
+  end
+  return table.concat(out, "\n" .. INDENT)
 end

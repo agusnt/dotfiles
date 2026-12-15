@@ -81,6 +81,7 @@ function M.config(opts)
     color3 = C.tertiary,            -- warning
     color4 = C.error,               -- critical
     color5 = C.outline_variant,     -- idle, rules
+    color6 = C.outline,             -- idle CPU threads (lighter than rules)
 
     lua_load = M.here .. "/conky.lua",
   }
