@@ -44,10 +44,10 @@ function conky_frac(w) return 100 / (tonumber(w) or 100) end
 -- their lines starts PAD in. The panel's place (ANCHOR: top_left or
 -- top_right, GAP_X and GAP_Y from that corner), size and output (from
 -- panels.sh; absent when conky was started some other way) go to
--- $XDG_RUNTIME_DIR/conky-panel-NAME whenever they change, for panels.sh and
--- sway/scripts/conky-peek.py. The file is written on the first draw too, with
--- height 0 (the height of the text is only known from the second one on):
--- panels.sh waits for it to know the surface is there.
+-- $XDG_RUNTIME_DIR/conky-panel-NAME whenever they change, for panels.sh. The
+-- file is written on the first draw too, with height 0 (the height of the
+-- text is only known from the second one on): panels.sh waits for it to know
+-- the surface is there.
 local card = dofile(debug.getinfo(1, "S").source:match("^@(.*/)") .. "card.lua")
 local INDENT, ALIGNR, geometry, draws = "", "${alignr}", nil, 0
 function conky_card(width, radius, border, fill, line, k, x0, pad, gap_x, gap_y, anchor, name)

@@ -96,6 +96,9 @@ rows_sway() {
     read -ra tok <<<"$rest"
     i=0
     while [[ ${tok[i]:-} == --* ]]; do i=$((i + 1)); done
+    # A --release binding is the second half of another one (what to undo
+    # when its keys are let go): one row is enough
+    [[ " ${tok[*]:0:i} " == *" --release "* ]] && continue
     keys=${tok[i]:-}
     cmd=${tok[*]:i+1}
 
