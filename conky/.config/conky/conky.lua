@@ -411,9 +411,8 @@ function conky_caption(width)
   end)
 end
 
--- ${lua_parse status}: what needs doing, empty when nothing does: devices
--- (mouse, keyboard...) whose battery runs low, package updates (apt, looked
--- at every hour), failed systemd units (the system's and the user's) and a
+-- ${lua_parse status}: what needs doing, empty when nothing does: package
+-- updates (apt, looked at every hour), failed systemd units (the system's and the user's) and a
 -- reboot pending (Debian's /run/reboot-required, or a newer kernel installed
 -- than the one running).
 function conky_status()
@@ -430,16 +429,29 @@ function conky_status()
     local running = lines("uname -r")[1]
     return newest ~= nil and running ~= nil and newest ~= running
   end)
-  -- Devices on battery (mouse, keyboard, headphones: upower, looked at
-  -- every minute) that run low: under 20 %, critical under 10 %
-  local low = cached("peripherals", 60, function()
+  local out = {}
+  if updates > 0 then out[#out + 1] = icon("\u{f03d7}") .. (" %d update%s"):format(updates, updates > 1 and "s" or "") end
+  if failed > 0 then
+    out[#out + 1] = "${color4}" .. icon("\u{f0028}") .. (" %d failed unit%s"):format(failed, failed > 1 and "s" or "") .. "${color}"
+  end
+  if reboot then out[#out + 1] = "${color3}" .. icon("\u{f0709}") .. " reboot needed${color}" end
+  return table.concat(out, "   ")
+end
+
+-- Devices on battery (mouse, keyboard, headphones...) from upower, looked at
+-- every minute: { kind, model, pct }. The laptop's own battery and the
+-- chargers are left out.
+local function peripherals()
+  return cached("peripherals", 60, function()
     local found, dev = {}, nil
     for _, l in ipairs(lines("upower -d")) do
-      local path = l:match("^Device: (.*)$")
+      local path = l:match("^Device: .*/(.-)%s*$")
       if path then
-        dev = not (path:match("battery_BAT") or path:match("line_power") or path:match("DisplayDevice"))
-          and {} or nil
-        if dev then found[#found + 1] = dev end
+        dev = nil
+        if not (path:match("^battery_BAT") or path:match("^line_power") or path == "DisplayDevice") then
+          dev = { kind = path:match("^(%a+)") or "" }
+          found[#found + 1] = dev
+        end
       elseif dev then
         local model = l:match("^%s+model:%s+(.-)%s*$")
         local pct = l:match("^%s+percentage:%s+(%d+)")
@@ -449,20 +461,25 @@ function conky_status()
     end
     local out = {}
     for _, d in ipairs(found) do
-      if d.pct and d.model and d.pct < 20 then out[#out + 1] = d end
+      if d.pct and d.model then out[#out + 1] = d end
     end
     return out
   end)
+end
+
+-- ${lua_parse peripherals}: each device as its icon, name and charge, warning
+-- under 20 %, critical under 10 %; "0" with ${lua_parse peripherals any}
+-- when there are none (for ${if_match})
+local DEVICE_ICONS = { mouse = "\u{f037d}", keyboard = "\u{f030c}", headphones = "\u{f02cb}",
+  headset = "\u{f02cb}", gaming = "\u{f0297}", phone = "\u{f011c}", tablet = "\u{f04f7}" }
+function conky_peripherals(what)
+  local list = peripherals()
+  if what == "any" then return #list > 0 and "1" or "0" end
   local out = {}
-  for _, d in ipairs(low) do
-    out[#out + 1] = (d.pct < 10 and "${color4}" or "${color3}") .. icon("\u{f0083}")
-      .. (" %s %d%%"):format(esc(cut(d.model, 16)), d.pct) .. "${color}"
+  for _, d in ipairs(list) do
+    out[#out + 1] = icon(DEVICE_ICONS[d.kind] or "\u{f0079}") .. " " .. esc(cut(d.model, 14))
+      .. " " .. paint(("%d%%"):format(d.pct), alert(d.pct, 20, 10, true))
   end
-  if updates > 0 then out[#out + 1] = icon("\u{f03d7}") .. (" %d update%s"):format(updates, updates > 1 and "s" or "") end
-  if failed > 0 then
-    out[#out + 1] = "${color4}" .. icon("\u{f0028}") .. (" %d failed unit%s"):format(failed, failed > 1 and "s" or "") .. "${color}"
-  end
-  if reboot then out[#out + 1] = "${color3}" .. icon("\u{f0709}") .. " reboot needed${color}" end
   return table.concat(out, "   ")
 end
 
