@@ -15,6 +15,14 @@ end
 
 local function num(path) return tonumber(read(path) or "") end
 
+-- a number as an integer, for %d (Lua 5.4 refuses a float there: k10temp
+-- gives 43875 millidegrees)
+local function int(v) return math.floor(v + 0.5) end
+
+-- text from outside (task names, file contents) for conky's text: "$" and
+-- "#" (which starts a comment there) escaped
+local function esc(s) return (s:gsub("%$", "$$"):gsub("#", "\\#")) end
+
 -- alert V WARN CRIT [LOW]: colour for V (higher is worse; LOW: lower is worse)
 local function alert(v, warn, crit, low)
   if not v then return "" end
@@ -34,23 +42,29 @@ function conky_frac(w) return 100 / (tonumber(w) or 100) end
 -- tall as the text was in the last update (see card.lua, panel.lua). PAD is
 -- also kept for the helpers below whose text spans several lines: each of
 -- their lines starts PAD in. The panel's place (ANCHOR: top_left or
--- top_right, GAP_X and GAP_Y from that corner) and size go to
--- $XDG_RUNTIME_DIR/conky-panel-NAME whenever they change, for
--- sway/scripts/conky-peek.py.
+-- top_right, GAP_X and GAP_Y from that corner), size and output (from
+-- panels.sh; absent when conky was started some other way) go to
+-- $XDG_RUNTIME_DIR/conky-panel-NAME whenever they change, for panels.sh and
+-- sway/scripts/conky-peek.py. The file is written on the first draw too, with
+-- height 0 (the height of the text is only known from the second one on):
+-- panels.sh waits for it to know the surface is there.
 local card = dofile(debug.getinfo(1, "S").source:match("^@(.*/)") .. "card.lua")
-local INDENT, ALIGNR, geometry = "", "${alignr}", nil
+local INDENT, ALIGNR, geometry, draws = "", "${alignr}", nil, 0
 function conky_card(width, radius, border, fill, line, k, x0, pad, gap_x, gap_y, anchor, name)
   INDENT = "${offset " .. (tonumber(pad) or 0) .. "}"
   ALIGNR = "${alignr " .. (tonumber(pad) or 0) .. "}"
   local th = conky_window and conky_window.text_height or 0
-  if th <= 0 then return "" end
-  local w, h = tonumber(width), math.floor(th)
-  local g = ("%s %d %d %d %d\n"):format(anchor, tonumber(gap_x) or 0, tonumber(gap_y) or 0, w, h)
+  draws = draws + 1
+  local w, h = tonumber(width), draws > 1 and math.max(0, math.floor(th)) or 0
+  local out = (os.getenv("CONKY_OUTPUT") or ""):match("^[%w_.-]*$") or ""
+  local g = ("%s %d %d %d %d %s"):format(anchor, tonumber(gap_x) or 0, tonumber(gap_y) or 0, w, h, out)
+    :gsub(" $", "") .. "\n"
   local run = os.getenv("XDG_RUNTIME_DIR")
   if g ~= geometry and run and name and name:match("^[%w_-]+$") then
     local f = io.open(run .. "/conky-panel-" .. name, "w")
     if f then f:write(g); f:close(); geometry = g end
   end
+  if h == 0 then return "" end
   return card.text(w, h, tonumber(radius), tonumber(border), fill, line, tonumber(k), tonumber(x0))
 end
 
@@ -61,7 +75,7 @@ local function paint(text, colour) return colour == "" and text or colour .. tex
 function conky_pct(warn, crit, ...)
   local v = tonumber(conky_parse("${" .. table.concat({ ... }, " ") .. "}"))
   if not v then return "-" end
-  return paint(("%d%%"):format(v), alert(v, tonumber(warn), tonumber(crit)))
+  return paint(("%d%%"):format(int(v)), alert(v, tonumber(warn), tonumber(crit)))
 end
 
 -- ${lua_parse battery BAT}: level, state and time left of a battery
@@ -74,7 +88,7 @@ function conky_battery(bat)
   local status = read(dir .. "status") or "Unknown"
   local colour = status == "Discharging" and alert(cap, 20, 10, true) or ""
   local left = conky_parse("${battery_time " .. bat .. "}")
-  local text = paint(("%d%%"):format(cap), colour)
+  local text = paint(("%d%%"):format(int(cap)), colour)
   local what = ({ Charging = "charging", Discharging = "on battery", Full = "full",
     ["Not charging"] = "plugged in" })[status] or status:lower()
   if left ~= "" and status ~= "Full" and status ~= "Not charging" then
@@ -104,14 +118,14 @@ function conky_temp(name, n, warn, crit)
   local t = dir and num(dir .. "/temp" .. n .. "_input")
   if not t then return "-" end
   t = t / 1000
-  return paint(("%d°C"):format(t), alert(t, tonumber(warn), tonumber(crit)))
+  return paint(("%d°C"):format(int(t)), alert(t, tonumber(warn), tonumber(crit)))
 end
 
 -- ${lua_parse fan DRIVER N}: fan N of a hwmon driver in rpm
 function conky_fan(name, n)
   local dir = hwmon(name)
   local r = dir and num(dir .. "/fan" .. n .. "_input")
-  return r and ("%d rpm"):format(r) or "-"
+  return r and ("%d rpm"):format(int(r)) or "-"
 end
 
 -- ${lua_parse gpu CARD}: load and VRAM of an amdgpu card (cardN)
@@ -120,7 +134,7 @@ function conky_gpu(card)
   local dev = "/sys/class/drm/" .. card .. "/device/"
   local busy = num(dev .. "gpu_busy_percent")
   local used, total = num(dev .. "mem_info_vram_used"), num(dev .. "mem_info_vram_total")
-  local s = busy and paint(("%d%%"):format(busy), alert(busy, 80, 95)) or "-"
+  local s = busy and paint(("%d%%"):format(int(busy)), alert(busy, 80, 95)) or "-"
   if used and total and total > 0 then
     s = s .. "${color1}   VRAM ${color}" .. paint(gib(used) .. "/" .. gib(total) .. " GiB",
       alert(100 * used / total, 85, 95))
@@ -209,7 +223,7 @@ function conky_tasks(n, width)
         if utf8.len(desc) and utf8.len(desc) > width then
           desc = desc:sub(1, utf8.offset(desc, width) - 1) .. "…"
         end
-        desc = desc:gsub("%$", "$$")
+        desc = esc(desc)
         local t, when = due ~= "" and utc(due), ""
         if t then
           local left = os.difftime(t, os.time())
@@ -233,7 +247,7 @@ function conky_vms()
       end
     end
     if #up == 0 then return "${color1}none running${color}" end
-    return #up .. " running${color1}  " .. table.concat(up, ", "):gsub("%$", "$$") .. "${color}"
+    return #up .. " running${color1}  " .. esc(table.concat(up, ", ")) .. "${color}"
   end)
 end
 
@@ -248,6 +262,6 @@ function conky_caption(width)
     if utf8.len(title) and utf8.len(title) > width then
       title = title:sub(1, utf8.offset(title, width) - 1) .. "…"
     end
-    return (title:gsub("%$", "$$"))
+    return esc(title)
   end)
 end

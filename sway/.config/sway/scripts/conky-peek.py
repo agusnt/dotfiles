@@ -9,10 +9,10 @@ in sway: the focus, the workspace, a window opened, closed, moved or made
 fullscreen. So a window is never left invisible by mistake.
 
 Where the panels are comes from conky itself: each writes
-$XDG_RUNTIME_DIR/conky-panel-NAME ("ANCHOR GAP_X GAP_Y WIDTH HEIGHT", ANCHOR
-top_left or top_right; see conky/conky.lua). They are looked for on every
-output: conky does not say which one it is on. Without those files (conky not
-running) nothing happens.
+$XDG_RUNTIME_DIR/conky-panel-NAME ("ANCHOR GAP_X GAP_Y WIDTH HEIGHT [OUTPUT]",
+ANCHOR top_left or top_right; see conky/conky.lua). OUTPUT is there when
+conky/panels.sh started the panel; without it the panel is looked for on
+every output. Without those files (conky not running) nothing happens.
 
 Bound to $mod+Shift+i (config.d/30-keys.conf).
 """
@@ -41,17 +41,18 @@ def running():
 
 
 def panels():
-    """[(anchor, gap_x, gap_y, width, height)] of the panels"""
+    """[(anchor, gap_x, gap_y, width, height, output or None)] of the panels"""
     found = []
     for path in glob.glob(PANELS):
         try:
             with open(path) as f:
-                anchor, *nums = f.read().split()
-            gap_x, gap_y, w, h = (int(n) for n in nums)
+                anchor, *rest = f.read().split()
+            gap_x, gap_y, w, h = (int(n) for n in rest[:4])
+            output = rest[4] if len(rest) > 4 else None
         except (OSError, ValueError):
             continue
-        if anchor in ('top_left', 'top_right'):
-            found.append((anchor, gap_x, gap_y, w, h))
+        if anchor in ('top_left', 'top_right') and h > 0:
+            found.append((anchor, gap_x, gap_y, w, h, output))
     return found
 
 
@@ -77,7 +78,9 @@ def covering(ipc, geoms):
         if not out.active:
             continue
         r = out.rect
-        for anchor, gap_x, gap_y, w, h in geoms:
+        for anchor, gap_x, gap_y, w, h, output in geoms:
+            if output and output != out.name:
+                continue
             x = r.x + gap_x if anchor == 'top_left' else r.x + r.width - gap_x - w
             areas.append((x, r.y + gap_y, w, h))
     visible = {ws.name for ws in ipc.get_workspaces() if ws.visible}

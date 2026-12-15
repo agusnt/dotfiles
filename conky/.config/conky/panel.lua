@@ -23,6 +23,9 @@ M.RADIUS = 16     -- card corners (px)
 -- with the default font and no window margins): a 1-row bar CARD_K rows
 -- down; a line's x position stands for window column CARD_X.
 M.CARD_K, M.CARD_X = 6, -2
+-- Level of detail from panels.sh (CONKY_TRIM): 0 shows everything; each
+-- level up leaves out more, so the panel fits a shorter output.
+M.TRIM = math.max(0, math.floor(tonumber(os.getenv("CONKY_TRIM") or "") or 0))
 
 local C = M.C
 
@@ -48,6 +51,9 @@ function M.config(opts)
     maximum_width = cw,
 
     update_interval = 2,
+    -- a reload would put the panel on whichever output has the focus:
+    -- panels.sh starts it again instead
+    disable_auto_reload = true,
     double_buffer = true,
     text_buffer_size = 65536, -- the card is long conky text
     max_user_text = 65536,
