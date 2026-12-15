@@ -132,12 +132,6 @@ has_pkg() { local p; for p in "${pkgs[@]}"; do [[ $p == "$1" ]] && return 0; don
 
 # task refuses to start when an included file is missing: the sync settings are
 # private (not in git), so start with an empty file
-# stow links the backup check's units but does not enable them
-if has_pkg backup && command -v systemctl >/dev/null &&
-  ! systemctl --user is-enabled backup-check.timer >/dev/null 2>&1; then
-  notices+=("the backup check is not on: systemctl --user daemon-reload && systemctl --user enable --now backup-check.timer")
-fi
-
 if has_pkg taskwarrior && [[ -d $HOME/.config/task && ! -e $HOME/.config/task/sync.local ]]; then
   (umask 077 && : >"$HOME/.config/task/sync.local")
   notices+=("~/.config/task/sync.local was created empty: add the sync server settings there if you use one")
