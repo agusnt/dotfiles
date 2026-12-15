@@ -55,6 +55,7 @@ Before deleting a package from the repo, uninstall it (`./install.sh -D <package
 | `thunar` `gtk`                                       | file manager, GTK theme settings                                        |
 | `xdg-desktop-portal` `wireplumber` `wiremix`         | portals and audio                                                       |
 | `colors`                                             | gruvbox-material palette, templates and `apply.sh`, see below          |
+| `conky`                                              | system panel on the desktop, coloured from the wallpaper, see below     |
 | `usb`                                                | `usb-allow`: USB device tree, allow blocked devices once or always (`usbcore.authorized_default=2`); `usb-allow -h` |
 
 ## Colours
@@ -70,10 +71,14 @@ The roles are used as Material does: one strong accent (`primary`: focused windo
 
 The generated files are not in git (`install.sh` writes them): `sway/colors.conf`, `foot/colors.ini`, `tmux/colors.conf`, `task/colors.theme`, `gtk-*/colors.css` and the whole mako, wofi and swaylock configs, which cannot include another file: edit their templates in `colors/.config/colors/templates/` (`{{role}}` is the hex value without `#`).
 
+The exception is conky (`conky/.config/conky`), which takes its colours from the wallpaper instead: every time `wallpaper.sh` shows a picture it runs `conky/colors.sh`, which gets the Material 3 roles (dark, tonal spot) from it with matugen, writes them to `~/.local/state/conky/colors.lua` and makes conky reload. `colors.sh [PICTURE] [-f]` does it by hand.
+
+What the panel shows depends on the machine, checked when conky starts: clock, CPU (load per thread, temperature, top processes), memory, an amdgpu GPU, battery and Wi-Fi only where there are any, every mounted disk, the network, libvirt VMs, the most urgent Taskwarrior tasks and the caption of the picture of the day. The panel sits on a Material card: the `surface` role at 70 %, 16 px rounded corners and a 1 px `outline_variant` outline. On Wayland conky clears its window to transparent whatever its settings say and gives Lua no Cairo surface, so `conky/card.lua` builds the card out of bars, row by row at the corners (smoothed), sized to the text on each update.
+
 ## After cloning
 
 - Create `~/.zshrc.local` with the secrets.
 - The wallpaper (and lock screen) is Bing's picture of the day, fetched by `sway/scripts/wallpaper.sh` into `~/.cache/wallpaper` (needs `curl` and `jq`; `current.txt` there says what it shows). Until the first download the background is a plain colour.
 - From Debian: `fonts-roboto` (interface font).
-- Not packaged in Debian, install by hand: the Lilex Nerd Font (its Mono and Propo variants: text and bar icons), the Colloid-Dark icon theme, the adw-gtk3 GTK theme (GTK apps follow the palette with it) and `wofi-pass` (password menu, `$mod+p`).
+- Not packaged in Debian, install by hand: the Lilex Nerd Font (its Mono and Propo variants: text and bar icons), the Colloid-Dark icon theme, the adw-gtk3 GTK theme (GTK apps follow the palette with it), `wofi-pass` (password menu, `$mod+p`) and `matugen` >= 4 (`cargo install matugen`: conky's colours; without it they stay at the defaults in `conky/palette.lua`). From Debian, `conky-all` (with Wayland support).
 - `sway/.config/sway/bar/install.sh` installs the packages the bar and the dashboard need.
