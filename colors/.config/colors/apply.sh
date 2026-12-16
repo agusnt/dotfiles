@@ -144,7 +144,7 @@ to256() {
 # c256 NAME: `colorN` for palette entry NAME
 c256() { echo "color$(to256 "${!1}")"; }
 
-# generate_task: Taskwarrior and taskwarrior-tui theme (included by ~/.taskrc).
+# generate_task: Taskwarrior theme (included by ~/.taskrc).
 # "yellow" is the accent (M3 primary), blue and purple the secondary and
 # tertiary roles; red is the M3 error colour, green/aqua/orange stay ANSI.
 generate_task() {
@@ -208,15 +208,6 @@ color.uda.priority.L=$blue
 color.due=$yellow
 color.due.today=bold $orange
 color.warning=$bg on $yellow
-
-# taskwarrior-tui: selected row with a visible background, accent on the chrome
-uda.taskwarrior-tui.style.report.selection=bold $yellow on $bg2
-uda.taskwarrior-tui.style.report.scrollbar=$yellow
-uda.taskwarrior-tui.style.report.scrollbar.area=$bg2
-uda.taskwarrior-tui.style.context.active=$bg on $yellow
-uda.taskwarrior-tui.style.context.inactive=$gray on $bg1
-uda.taskwarrior-tui.style.calendar.title=$yellow
-uda.taskwarrior-tui.style.calendar.today=$bg on $orange
 
 EOF
     for k in "${!proj[@]}"; do printf 'color.project.%s=%s\n' "$k" "${proj[$k]}"; done | sort

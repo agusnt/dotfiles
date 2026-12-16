@@ -50,7 +50,7 @@ Before deleting a package from the repo, uninstall it (`./install.sh -D <package
 | `nvim`                                               | Neovim 0.12 (`vim.pack`), see `nvim/.config/nvim/NOTES.md`              |
 | `zsh`                                                | `.zshrc`, `.config/zsh/*.zsh` and `.aliases`. Secrets go in `~/.zshrc.local`, not versioned |
 | `tmux`                                               | `.tmux.conf`, helper scripts in `.tmux/`; plugins are installed by TPM (`prefix + I`) |
-| `taskwarrior`                                        | Taskwarrior, taskwarrior-tui and the Timewarrior config its hook drives |
+| `taskwarrior`                                        | Taskwarrior and the Timewarrior config its hook drives                  |
 | `zathura`                                            | PDF viewer                                                              |
 | `thunar` `gtk`                                       | file manager, GTK theme settings                                        |
 | `xdg-desktop-portal` `wireplumber` `wiremix`         | portals and audio                                                       |
