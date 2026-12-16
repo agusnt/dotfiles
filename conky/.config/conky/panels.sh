@@ -24,8 +24,11 @@
 # itself: panel.lua sets disable_auto_reload, and colors/apply.sh runs this
 # script instead of sending SIGUSR1. After editing the panels, run panels.sh.
 #
-# Outputs: the system panel goes to the biggest output, the key bindings to
-# the second biggest, or to the same one when there is only one.
+# Outputs: the system panel goes to the built-in screen (eDP, LVDS, DSI)
+# while it is active, else to the biggest output (lid closed, screen turned
+# off: then to the one on HDMI, USB-C, DisplayPort...); the key bindings go
+# to the biggest of the other outputs, or to the same one when there is only
+# one.
 # CONKY_SYSTEM_OUTPUT and CONKY_KEYS_OUTPUT (sway output names) choose other
 # ones while those are connected.
 #
@@ -159,12 +162,15 @@ pick() {
 }
 
 restart() {
-  local all sys keys n
+  local all sys keys
   all=$(outputs)
   [[ -n $all ]] || { stop all; return 0; }
-  n=$(wc -l <<<"$all")
-  sys=$(pick "${CONKY_SYSTEM_OUTPUT:-}" "$(sed -n 1p <<<"$all" | cut -d' ' -f1)")
-  keys=$(pick "${CONKY_KEYS_OUTPUT:-}" "$(sed -n "$((n > 1 ? 2 : 1))p" <<<"$all" | cut -d' ' -f1)")
+  # built-in screen if active (the first one, if several), else the biggest
+  sys=$(cut -d' ' -f1 <<<"$all" | grep -m1 -E '^(eDP|LVDS|DSI)-')
+  sys=$(pick "${CONKY_SYSTEM_OUTPUT:-}" "${sys:-$(sed -n 1p <<<"$all" | cut -d' ' -f1)}")
+  # the biggest output other than the system panel's, or that one when alone
+  keys=$(cut -d' ' -f1 <<<"$all" | grep -m1 -vxF "$sys")
+  keys=$(pick "${CONKY_KEYS_OUTPUT:-}" "${keys:-$sys}")
   # side by side: most of the time goes in waiting for the height
   fit system $(grep "^$sys " <<<"$all") &
   fit keys $(grep "^$keys " <<<"$all") &
