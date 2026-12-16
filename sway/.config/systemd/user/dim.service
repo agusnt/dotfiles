@@ -1,0 +1,12 @@
+[Unit]
+Description=Dim unfocused windows
+BindsTo=sway-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.config/sway/scripts/dim.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=sway-session.target

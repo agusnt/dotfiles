@@ -1,0 +1,13 @@
+# Replaces the mako package's own unit (D-Bus activated): mako runs from the
+# start of the session, and with it only.
+[Unit]
+Description=Mako notification
+BindsTo=sway-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/mako
+Restart=always
+
+[Install]
+WantedBy=sway-session.target

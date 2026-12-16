@@ -42,7 +42,7 @@ def load_palette():
 
 
 def kill_previous():
-    """Stop older instances (this script runs from exec_always on reload)."""
+    """Stop older instances (one started by hand, or by sway before the unit)."""
     me = os.getpid()
     out = subprocess.run(['pgrep', '-f', os.path.abspath(__file__)],
                          capture_output=True, text=True).stdout

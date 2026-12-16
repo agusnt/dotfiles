@@ -1,0 +1,17 @@
+# The conky panels for the sway session: panels.sh watch starts conky@system
+# and conky@keys on the right outputs, sized to them, and again whenever the
+# outputs change. Enabled by install.sh.
+[Unit]
+Description=conky panels (placed and fitted to the outputs by panels.sh)
+Documentation=file://%h/.config/conky/panels.sh
+BindsTo=sway-session.target
+After=sway-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/conky/panels.sh watch
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=sway-session.target

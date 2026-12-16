@@ -1,0 +1,16 @@
+# Picture of the day: asks Bing once an hour and shows a new picture on every
+# output (scripts/wallpaper.sh watch). Showing it again after a config reload
+# is up to sway (exec_always wallpaper.sh).
+[Unit]
+Description=Wallpaper: Bing's picture of the day
+BindsTo=sway-session.target
+After=sway-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/sway/scripts/wallpaper.sh watch
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=sway-session.target

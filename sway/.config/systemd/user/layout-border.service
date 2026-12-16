@@ -1,0 +1,15 @@
+# Border colour by layout. A config reload puts sway's default colour back:
+# 60-autostart.conf restarts this unit then (exec_always ... try-restart).
+[Unit]
+Description=Focused border coloured by the layout (tabbed, stacked)
+BindsTo=sway-session.target
+After=sway-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/sway/scripts/layout-border.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=sway-session.target

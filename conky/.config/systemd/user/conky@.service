@@ -1,0 +1,20 @@
+# One conky panel (%i: system or keys), started by panels.sh with the output
+# and size in %t/conky-panel-%i.env. If conky dies (a crash, the OOM killer)
+# systemd starts it again on the same output; after 5 failures in 2 minutes it
+# gives up (systemctl --user status conky@%i). Stopped with the session and
+# with conky-panels.service.
+[Unit]
+Description=conky panel: %i
+Documentation=file://%h/.config/conky/panels.sh
+PartOf=sway-session.target
+After=sway-session.target
+StopPropagatedFrom=conky-panels.service
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+EnvironmentFile=-%t/conky-panel-%i.env
+ExecStart=%h/.config/conky/panels.sh run %i
+Restart=on-failure
+RestartSec=3

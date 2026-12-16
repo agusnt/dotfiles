@@ -1,0 +1,9 @@
+# The sway session: started by scripts/start-systemd-session.sh once sway's
+# environment is in systemd, stopped when sway exits. The session's daemons
+# (WantedBy=sway-session.target) are enabled by install.sh.
+[Unit]
+Description=Sway compositor session
+Documentation=man:systemd.special
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target

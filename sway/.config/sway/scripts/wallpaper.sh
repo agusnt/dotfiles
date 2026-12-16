@@ -2,9 +2,12 @@
 # Daily wallpaper: Bing's picture of the day (nature, wildlife and landscape
 # photography), kept in ~/.cache/wallpaper and shown on every output.
 #
-# Started by sway with exec_always: the first instance of the session stays in
-# the background and looks for a new picture every hour; later ones (a config
-# reload puts the default background back) only show the current picture again.
+# Usage:
+#   wallpaper.sh         show the current picture (sway, exec_always: a config
+#                        reload puts the default background back)
+#   wallpaper.sh watch   look for a new picture every hour and show it; one
+#                        instance per sway session: wallpaper.service
+#   wallpaper.sh fetch   one attempt in the foreground, errors visible
 # lock.sh uses the same picture ("current") for the lock screen.
 #
 # Offline or without curl/jq nothing changes: the last picture stays, or the
@@ -70,7 +73,10 @@ if [[ ${1:-} == fetch ]]; then
   exit 0
 fi
 
-show
+if [[ ${1:-} != watch ]]; then
+  show
+  exit 0
+fi
 
 # One background instance per sway session
 sock=${SWAYSOCK:-sway}

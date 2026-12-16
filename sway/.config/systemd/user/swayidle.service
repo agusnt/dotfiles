@@ -1,0 +1,21 @@
+# Lock, screen off and suspend when idle (scripts/idle.sh). The times are
+# below; a machine changes them without touching this file, e.g. never
+# suspend (a desktop):
+#   systemctl --user edit swayidle   ->   [Service]
+#                                         Environment=IDLE_SUSPEND=0
+[Unit]
+Description=Idle manager: lock, screen off, suspend
+Documentation=man:swayidle(1)
+BindsTo=sway-session.target
+After=sway-session.target
+
+[Service]
+Type=simple
+# seconds idle; 0: never
+Environment=IDLE_LOCK=300 IDLE_SCREEN=330 IDLE_SUSPEND=1200
+ExecStart=%h/.config/sway/scripts/idle.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=sway-session.target

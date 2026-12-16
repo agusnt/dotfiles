@@ -1,0 +1,13 @@
+[Unit]
+Description=Night light (gammastep, location from the timezone)
+BindsTo=sway-session.target
+After=sway-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/sway/scripts/gammastep.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=sway-session.target

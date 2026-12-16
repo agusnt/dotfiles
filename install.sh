@@ -9,6 +9,10 @@
 #   -s, --system     only install the system files of .etc/ into /etc (with sudo;
 #                    stow cannot: it links into $HOME), e.g. udev rules
 # Each package is stowed on its own: a conflict in one does not block the rest.
+# systemd user units of a package that the sway session wants (WantedBy=
+# sway-session.target or sockets.target: swayidle, kanshi, the conky panels,
+# wob's socket...) are enabled, and started when the session is up; -D
+# disables them. Other units (timers) are left to you.
 set -euo pipefail
 self=$(readlink -f "$0")
 cd "$(dirname "$self")"
@@ -20,7 +24,7 @@ while (($#)); do
     -u|--update) update=1 ;;
     -D|--delete) delete=1 ;;
     -s|--system) system=1 ;;
-    -h|--help) sed -n '2,11p' "$self" | sed 's/^# \?//'; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$self" | sed 's/^# \?//'; exit 0 ;;
     --) shift; pkgs+=("$@"); break ;;
     -*) echo "Unknown option: $1" >&2; exit 1 ;;
     *) pkgs+=("${1%/}") ;;   # shell completion adds a trailing slash
@@ -93,8 +97,29 @@ fi
 mkdir -p "$HOME/.config"
 stow_args=(--verbose=1)   # target and ignore list come from .stowrc (read from this directory)
 
+# systemd user units: has_units PKG says whether a package ships any;
+# session_units PKG lists those the sway session wants (WantedBy=
+# sway-session.target, or sockets.target for a socket-activated daemon). Nothing is done without a user manager (e.g. over
+# ssh without a login session, or in a container).
+has_units() { compgen -G "$1/.config/systemd/user/*" >/dev/null; }
+session_units() {
+  local f
+  for f in "$1"/.config/systemd/user/*; do
+    [[ -f $f ]] && grep -qE '^WantedBy=(.*[[:space:]])?(sway-session|sockets)\.target([[:space:]]|$)' "$f" && basename "$f"
+  done
+}
+user_manager() { command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; }
+
 if ((delete)); then
+  units=()
+  for p in "${pkgs[@]}"; do while IFS= read -r u; do units+=("$u"); done < <(session_units "$p"); done
+  if ((${#units[@]})) && user_manager; then
+    systemctl --user disable --now "${units[@]}" || true
+  fi
   stow -D "${stow_args[@]}" "${pkgs[@]}"
+  for p in "${pkgs[@]}"; do
+    if has_units "$p" && user_manager; then systemctl --user daemon-reload; break; fi
+  done
   exit 0
 fi
 
@@ -125,6 +150,27 @@ for p in "${pkgs[@]}"; do
     done
   fi
 done
+
+# Units of the packages just stowed: systemd reads the new links, and the
+# session's units are enabled (and started if the session is up; a running
+# one is left alone: its scripts are links, so they are already the new ones)
+if user_manager; then
+  reload=0 units=()
+  for p in "${pkgs[@]}"; do
+    [[ " ${failed[*]} " == *" $p "* ]] && continue
+    has_units "$p" || continue
+    reload=1
+    while IFS= read -r u; do units+=("$u"); done < <(session_units "$p")
+  done
+  ((reload)) && systemctl --user daemon-reload
+  if ((${#units[@]})); then
+    if systemctl --user is-active -q sway-session.target; then
+      systemctl --user enable --now "${units[@]}" || echo "could not enable: ${units[*]}" >&2
+    else
+      systemctl --user enable "${units[@]}" || echo "could not enable: ${units[*]}" >&2
+    fi
+  fi
+fi
 
 # ---- Things you still have to fill in by hand -------------------------------
 notices=()
