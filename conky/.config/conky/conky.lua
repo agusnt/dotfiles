@@ -381,6 +381,14 @@ function conky_tasks(n, width)
   end)
 end
 
+-- "N running" at the right of the line's label and the names (of the VMs)
+-- on a line of their own below it, dimmed and cut to the panel's width
+-- (beside the label they ran into it); "none running" when there are none
+local function running(names)
+  if #names == 0 then return "${color1}none running${color}" end
+  return #names .. " running\n" .. INDENT .. "${color1}" .. esc(cut(table.concat(names, ", "), 41)) .. "${color}"
+end
+
 -- ${lua_parse vms}: virtual machines running under libvirt, the user's own
 -- (qemu:///session) and the system ones (qemu:///system)
 function conky_vms()
@@ -391,9 +399,57 @@ function conky_vms()
         if v ~= "" then up[#up + 1] = v end
       end
     end
-    if #up == 0 then return "${color1}none running${color}" end
-    return #up .. " running${color1}  " .. esc(table.concat(up, ", ")) .. "${color}"
+    return running(up)
   end)
+end
+
+-- ${lua_parse containers}: how many of the user's podman containers are
+-- running (rootless: the system's would need root); no names
+function conky_containers()
+  return cached("containers", 30, function()
+    local n = 0
+    for _, c in ipairs(lines("podman ps -q")) do
+      if c ~= "" then n = n + 1 end
+    end
+    if n == 0 then return "${color1}none running${color}" end
+    return n .. " running"
+  end)
+end
+
+-- ${lua_parse pressure [any]}: memory pressure and OOM kills, only when
+-- there are any: the share of time tasks stalled waiting for memory (PSI
+-- "some", the higher of the last 10 and 60 s; shown from 1 %, warning from
+-- 10 %, error from 40 %) and the processes the kernel's OOM killer killed
+-- since boot (/proc/vmstat; a unit killed by systemd-oomd shows up as a
+-- failed unit in the status instead). "any": "1" when there is something.
+local function pressure()
+  return cached("pressure", 4, function()
+    local some = read("/proc/pressure/memory") or ""
+    local a10, a60 = some:match("avg10=([%d.]+) avg60=([%d.]+)")
+    local psi = math.max(tonumber(a10) or 0, tonumber(a60) or 0)
+    local kills = 0
+    for l in io.lines("/proc/vmstat") do
+      local n = l:match("^oom_kill (%d+)")
+      if n then kills = tonumber(n); break end
+    end
+    return { psi = psi, kills = kills }
+  end)
+end
+
+function conky_pressure(what)
+  local p = pressure()
+  local show = p.psi >= 1 or p.kills > 0
+  if what == "any" then return show and "1" or "0" end
+  if not show then return "" end
+  local out = {}
+  if p.psi >= 1 then
+    out[#out + 1] = "${color1}pressure${color} " .. paint(("%d%%"):format(int(p.psi)), alert(p.psi, 10, 40))
+  end
+  if p.kills > 0 then
+    out[#out + 1] = "${color4}" .. icon("\u{f0028}") .. (" %d OOM kill%s"):format(p.kills, p.kills > 1 and "s" or "")
+      .. "${color}" .. (p.psi >= 1 and "" or "${color1}  since boot${color}")
+  end
+  return table.concat(out, "   ")
 end
 
 -- ${lua_parse caption WIDTH}: what the picture of the day shows (wallpaper.sh),
@@ -409,6 +465,68 @@ function conky_caption(width)
     end
     return esc(title)
   end)
+end
+
+-- ${lua_parse backup next|body [WARN_H]}: the borgmatic backups (backup.service,
+-- started by backup.timer), from systemd and the stamps, every 30 s; the
+-- repository itself is never opened (slow, and it would take borg's lock
+-- from a backup). "next": when the timer fires next, for the section title.
+-- "body": how long ago the last backup succeeded (the stamp backup.service
+-- touches, as for the bar and the dashboard; warning past WARN_H hours, error
+-- past twice that), one running for how long, or the last run failed (the
+-- timer fired after the last success and nothing runs: also right after a
+-- reboot, when systemd has forgotten the result), and when the repository was
+-- last checked (backup-verify, where there is one; warning past 8 days, the
+-- check is weekly).
+local function backup_state()
+  return cached("backup", 30, function()
+    local r = lines([[bash -c '
+      show() { systemctl --user show "$1" -p "$2" --value; }
+      epoch() { [ -n "$1" ] && date -d "$1" +%s 2>/dev/null || echo; }
+      s=${XDG_STATE_HOME:-$HOME/.local/state}
+      show backup.service ActiveState
+      epoch "$(show backup.service ExecMainStartTimestamp)"
+      epoch "$(show backup.timer NextElapseUSecRealtime)"
+      epoch "$(show backup.timer LastTriggerUSec)"
+      stat -c %Y "$s/backup-last-success" 2>/dev/null || echo
+      stat -c %Y "$s/backup-verify-last-ok" 2>/dev/null || echo']])
+    return {
+      running = r[1] == "active" or r[1] == "activating",
+      started = tonumber(r[2] or ""),
+      next = tonumber(r[3] or ""),
+      fired = tonumber(r[4] or ""),
+      ok = tonumber(r[5] or ""),
+      checked = tonumber(r[6] or ""),
+    }
+  end)
+end
+
+function conky_backup(what, warn)
+  local b, now = backup_state(), os.time()
+  if what == "next" then
+    if b.running or not b.next or b.next < now then return "" end
+    return "${color1}next " .. os.date(b.next - now < 86400 and "%H:%M" or "%a %H:%M", b.next) .. "${color}"
+  end
+  warn = (tonumber(warn) or 48) * 3600
+  local out = {}
+  if b.ok then
+    local age = now - b.ok
+    out[#out + 1] = "${color1}last OK${color}" .. ALIGNR .. paint(relative(age) .. " ago", alert(age, warn, 2 * warn))
+  else
+    out[#out + 1] = "${color1}last OK${color}" .. ALIGNR .. "${color4}never${color}"
+  end
+  if b.running then
+    out[#out + 1] = "${color3}" .. icon("\u{f0450}") .. " running${color}"
+      .. (b.started and (ALIGNR .. "${color1}for " .. relative(now - b.started) .. "${color}") or "")
+  elseif b.fired and (not b.ok or b.fired > b.ok) then
+    out[#out + 1] = "${color4}" .. icon("\u{f0028}") .. " last run failed${color}"
+      .. ALIGNR .. "${color1}" .. os.date("%a %H:%M", b.fired) .. "${color}"
+  end
+  if b.checked then
+    local age = now - b.checked
+    out[#out + 1] = "${color1}checked${color}" .. ALIGNR .. paint(relative(age) .. " ago", alert(age, 8 * 86400, 15 * 86400))
+  end
+  return table.concat(out, "\n" .. INDENT)
 end
 
 -- ${lua_parse status}: what needs doing, empty when nothing does: package

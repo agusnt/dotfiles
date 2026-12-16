@@ -31,10 +31,14 @@ local C = M.C
 
 function M.icon(glyph) return "${font Lilex Nerd Font Propo:size=11}" .. glyph .. "${font}" end
 function M.label(s) return "${color1}" .. s .. "${color}" end
--- a section title: icon and name in the accent colour, RIGHT (optional) at the right
+-- a section title: icon and name in the accent colour, centred; RIGHT
+-- (optional) at the right. ${alignc} centres all the rest of its line, so
+-- the title goes alone on its line and RIGHT on the next one, moved up onto
+-- it (TITLE_UP: the height of a line of text)
+local TITLE_UP = 18
 function M.title(glyph, name, right)
-  return "${voffset 10}${color2}" .. M.icon(glyph) .. "  ${font Lilex Nerd Font Mono:bold:size=10}" .. name
-    .. "${font}${color}" .. (right and ("${alignr}${color1}" .. right .. "${color}") or "") .. "\n"
+  return "${voffset 10}${alignc}${color2}" .. M.icon(glyph) .. "  ${font Lilex Nerd Font Mono:bold:size=10}" .. name
+    .. "${font}${color}\n" .. (right and ("${voffset -" .. TITLE_UP .. "}${alignr}${color1}" .. right .. "${color}\n") or "")
 end
 
 -- config OPTS: the conky.config of a panel. OPTS: name (for the geometry
