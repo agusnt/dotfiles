@@ -13,6 +13,8 @@
 # sway-session.target or sockets.target: swayidle, kanshi, the conky panels,
 # wob's socket...) are enabled, and started when the session is up; -D
 # disables them. Other units (timers) are left to you.
+# With the gtk package, the adw-gtk3 theme (not packaged in Debian; the one GTK
+# apps take the palette with) is downloaded into ~/.local/share/themes if missing.
 set -euo pipefail
 self=$(readlink -f "$0")
 cd "$(dirname "$self")"
@@ -24,7 +26,7 @@ while (($#)); do
     -u|--update) update=1 ;;
     -D|--delete) delete=1 ;;
     -s|--system) system=1 ;;
-    -h|--help) sed -n '2,15p' "$self" | sed 's/^# \?//'; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$self" | sed 's/^# \?//'; exit 0 ;;
     --) shift; pkgs+=("$@"); break ;;
     -*) echo "Unknown option: $1" >&2; exit 1 ;;
     *) pkgs+=("${1%/}") ;;   # shell completion adds a trailing slash
@@ -175,6 +177,28 @@ fi
 # ---- Things you still have to fill in by hand -------------------------------
 notices=()
 has_pkg() { local p; for p in "${pkgs[@]}"; do [[ $p == "$1" ]] && return 0; done; return 1; }
+
+# adw-gtk3: the GTK 3 theme settings.ini names, the one that reads the palette's
+# colours (gtk.css). A Flatpak copy only reaches Flatpak apps, so it does not count.
+if has_pkg gtk; then
+  have_adw=0
+  for d in "$HOME/.local/share/themes" "$HOME/.themes" /usr/local/share/themes /usr/share/themes; do
+    [[ -d $d/adw-gtk3-dark/gtk-3.0 ]] && { have_adw=1; break; }
+  done
+  if ((!have_adw)); then
+    url=$(curl -fsSL https://api.github.com/repos/lassekongo83/adw-gtk3/releases/latest 2>/dev/null |
+      grep -o 'https://[^"]*\.tar\.xz' | head -1 || true)
+    tmp=$(mktemp -d)
+    if [[ -n $url ]] && curl -fsSL "$url" -o "$tmp/adw-gtk3.tar.xz" &&
+      mkdir -p "$HOME/.local/share/themes" &&
+      tar -xJf "$tmp/adw-gtk3.tar.xz" -C "$HOME/.local/share/themes"; then
+      echo "Installed adw-gtk3 ($(basename "$url")) in ~/.local/share/themes"
+    else
+      notices+=("could not download adw-gtk3: install it by hand in ~/.local/share/themes (https://github.com/lassekongo83/adw-gtk3/releases)")
+    fi
+    rm -rf "$tmp"
+  fi
+fi
 
 # task refuses to start when an included file is missing: the sync settings are
 # private (not in git), so start with an empty file
